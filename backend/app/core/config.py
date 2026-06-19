@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     max_seq_length: int = 1024
     load_in_4bit: bool = True
     device: str = "cuda"
+    load_model_on_startup: bool = False
+    request_timeout_seconds: int = Field(default=180, ge=1)
 
     default_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     default_top_p: float = Field(default=0.9, ge=0.0, le=1.0)

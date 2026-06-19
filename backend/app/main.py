@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.services.dependencies import get_model_manager
 
 
 def create_app() -> FastAPI:
@@ -26,6 +27,15 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(api_router)
+
+    @app.on_event("startup")
+    def load_model_on_startup() -> None:
+        if not settings.load_model_on_startup:
+            logger.info("LOAD_MODEL_ON_STARTUP=false. Model will load only after POST /api/model/load.")
+            return
+
+        logger.info("LOAD_MODEL_ON_STARTUP=true. Loading model during startup.")
+        get_model_manager().load()
 
     @app.get("/")
     def root() -> dict[str, str]:

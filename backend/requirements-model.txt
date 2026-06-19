@@ -1,0 +1,8 @@
+-r requirements.txt
+torch
+transformers
+accelerate
+huggingface_hub
+pyngrok
+unsloth[kaggle-new]
+unsloth_zoo

@@ -247,7 +247,9 @@ GET http://localhost:8000/api/model/status
 
 Objectif: verifier que le modele se charge et repond correctement via API.
 
-Travail prevu:
+Statut: implemente sur la branche `chamaliya-chat-v1`.
+
+Travail realise:
 
 - Implementer `ModelLoader` pour Unsloth.
 - Charger `ChamalyAI/gemma4-E2B-darija-north-unsloth` avec la configuration du notebook.
@@ -266,6 +268,33 @@ Critere de validation:
 - `GET /api/model/status` confirme le modele charge.
 - `POST /api/chat` repond avec une vraie generation.
 - Un historique envoye dans la requete influence la reponse.
+
+Endpoints V1:
+
+```text
+GET  http://localhost:8000/api/model/status
+POST http://localhost:8000/api/model/load
+POST http://localhost:8000/api/chat
+```
+
+Exemple request body pour `POST /api/chat`:
+
+```json
+{
+  "message": "شنو هو fine-tuning؟",
+  "history": [],
+  "system_prompt": null,
+  "generation": {
+    "temperature": 0.7,
+    "top_p": 0.9,
+    "top_k": 50,
+    "max_new_tokens": 128,
+    "min_new_tokens": 1,
+    "repetition_penalty": 1.05,
+    "do_sample": true
+  }
+}
+```
 
 ### V2 - Frontend ChatGPT-Like
 
