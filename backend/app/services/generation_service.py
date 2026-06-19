@@ -27,13 +27,10 @@ class GenerationService:
             history=request.history,
             system_prompt=request.system_prompt,
         )
-        prompt_text = self.prompt_builder.build_text(
-            tokenizer=self.model_manager.runner.tokenizer,
-            messages=messages,
-        )
+        gemma_messages = self.prompt_builder.build_gemma4_messages(messages)
 
         started = time.perf_counter()
-        result = self.model_manager.generate(prompt_text, generation_settings, request.request_id)
+        result = self.model_manager.generate(gemma_messages, generation_settings, request.request_id)
         elapsed = time.perf_counter() - started
         logger.info("Generated response in %.2fs cancelled=%s", elapsed, result.cancelled)
 

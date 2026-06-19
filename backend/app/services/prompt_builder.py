@@ -19,9 +19,10 @@ class PromptBuilder:
         history: list[ChatMessage],
         system_prompt: str | None,
     ) -> list[dict[str, str]]:
-        messages: list[dict[str, str]] = [
-            {"role": "system", "content": (system_prompt or DEFAULT_SYSTEM_PROMPT).strip()}
-        ]
+        messages: list[dict[str, str]] = []
+        system_text = (system_prompt or DEFAULT_SYSTEM_PROMPT).strip()
+        if system_text:
+            messages.append({"role": "system", "content": system_text})
 
         for item in history:
             messages.append({"role": item.role, "content": item.content})
@@ -53,3 +54,25 @@ class PromptBuilder:
 
         parts.append("المساعد:")
         return "\n\n".join(parts)
+
+    def build_gemma4_messages(self, messages: list[dict[str, str]]) -> list[dict[str, object]]:
+        gemma_messages: list[dict[str, object]] = []
+        system_parts = [item["content"] for item in messages if item["role"] == "system"]
+
+        for item in messages:
+            role = item["role"]
+            if role == "system":
+                continue
+
+            content = item["content"]
+            if role == "user" and system_parts and not gemma_messages:
+                content = "\n\n".join([*system_parts, content])
+
+            gemma_messages.append(
+                {
+                    "role": role,
+                    "content": [{"type": "text", "text": content}],
+                }
+            )
+
+        return gemma_messages

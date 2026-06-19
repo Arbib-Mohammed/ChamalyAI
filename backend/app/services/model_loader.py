@@ -83,7 +83,7 @@ class UnslothModelRunner:
         try:
             import torch
             from huggingface_hub import login
-            from unsloth import FastModel
+            from unsloth import FastLanguageModel
         except ImportError as exc:
             raise RuntimeError(
                 "Missing model dependencies. Install backend/requirements-model.txt in the GPU environment."
@@ -99,14 +99,14 @@ class UnslothModelRunner:
                 self.settings.hf_token_env,
             )
 
-        model, tokenizer = FastModel.from_pretrained(
+        model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=self.settings.model_id,
             max_seq_length=self.settings.max_seq_length,
             load_in_4bit=self.settings.load_in_4bit,
             dtype=None,
             token=hf_token,
         )
-        FastModel.for_inference(model)
+        FastLanguageModel.for_inference(model)
 
         tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
         if getattr(tokenizer, "pad_token_id", None) is None:
@@ -131,7 +131,7 @@ class UnslothModelRunner:
 
     def generate(
         self,
-        prompt_text: str,
+        messages: list[dict[str, object]],
         settings: GenerationSettings,
         cancel_event: threading.Event | None = None,
     ) -> GenerationResult:
@@ -145,8 +145,16 @@ class UnslothModelRunner:
             def __call__(self, input_ids: Any, scores: Any, **kwargs: Any) -> bool:
                 return bool(cancel_event and cancel_event.is_set())
 
-        inputs = self.tokenizer(prompt_text, return_tensors="pt")
-        if hasattr(self.model, "device"):
+        inputs = self.tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
+        )
+        if hasattr(inputs, "to"):
+            inputs = inputs.to(self.model.device)
+        elif hasattr(self.model, "device"):
             inputs = {key: value.to(self.model.device) for key, value in inputs.items()}
 
         prompt_tokens = int(inputs["input_ids"].shape[-1])
@@ -178,7 +186,7 @@ class UnslothModelRunner:
             )
 
         completion_ids = output_ids[0][prompt_tokens:]
-        raw_text = self.tokenizer.decode(completion_ids, skip_special_tokens=False)
+        raw_text = self.tokenizer.decode(completion_ids, skip_special_tokens=True)
         text = self._clean_response(raw_text)
         return GenerationResult(
             text=text,
@@ -263,14 +271,14 @@ class ModelManager:
 
     def generate(
         self,
-        prompt_text: str,
+        messages: list[dict[str, object]],
         settings: GenerationSettings,
         request_id: str | None = None,
     ) -> GenerationResult:
         cancel_event = self._cancellations.start(request_id)
         with self._lock:
             try:
-                return self.runner.generate(prompt_text, settings, cancel_event)
+                return self.runner.generate(messages, settings, cancel_event)
             finally:
                 self._cancellations.finish(request_id)
 
