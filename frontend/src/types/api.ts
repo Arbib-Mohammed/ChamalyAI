@@ -40,6 +40,7 @@ export type GenerationSettings = {
 };
 
 export type ChatRequest = {
+  request_id: string;
   message: string;
   history: ChatMessagePayload[];
   system_prompt: string | null;
@@ -52,4 +53,11 @@ export type ChatResponse = {
   generation_seconds: number;
   prompt_tokens: number | null;
   completion_tokens: number | null;
+  cancelled: boolean;
+};
+
+export type CancelChatResponse = {
+  request_id: string;
+  cancelled: boolean;
+  message: string;
 };

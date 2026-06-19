@@ -275,6 +275,7 @@ Endpoints V1:
 GET  http://localhost:8000/api/model/status
 POST http://localhost:8000/api/model/load
 POST http://localhost:8000/api/chat
+POST http://localhost:8000/api/chat/cancel/{request_id}
 ```
 
 Exemple request body pour `POST /api/chat`:
@@ -282,6 +283,7 @@ Exemple request body pour `POST /api/chat`:
 ```json
 {
   "message": "شنو هو fine-tuning؟",
+  "request_id": "req-example-1",
   "history": [],
   "system_prompt": null,
   "generation": {

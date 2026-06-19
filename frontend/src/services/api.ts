@@ -1,6 +1,7 @@
 import type {
   ChatRequest,
   ChatResponse,
+  CancelChatResponse,
   HealthResponse,
   ModelLoadResponse,
   ModelStatusResponse,
@@ -66,4 +67,10 @@ export function loadModel(backendUrl: string): Promise<ModelLoadResponse> {
 
 export function sendChatMessage(backendUrl: string, request: ChatRequest): Promise<ChatResponse> {
   return postJson<ChatResponse, ChatRequest>(`${normalizeBackendUrl(backendUrl)}/api/chat`, request);
+}
+
+export function cancelChatRequest(backendUrl: string, requestId: string): Promise<CancelChatResponse> {
+  return postJson<CancelChatResponse, undefined>(
+    `${normalizeBackendUrl(backendUrl)}/api/chat/cancel/${encodeURIComponent(requestId)}`,
+  );
 }

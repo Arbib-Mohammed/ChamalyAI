@@ -380,6 +380,11 @@ button:disabled {
   align-self: end;
 }
 
+.composer .stopButton {
+  background: #a12626;
+  border-color: #a12626;
+}
+
 .settingsPanel {
   display: flex;
   flex-direction: column;

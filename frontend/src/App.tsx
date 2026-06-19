@@ -9,12 +9,13 @@ import {
   Send,
   Server,
   Settings,
+  Square,
   Trash2,
   X,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "./services/api";
+import { cancelChatRequest, getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "./services/api";
 import type {
   ChatMessagePayload,
   GenerationSettings,
@@ -53,7 +54,7 @@ const DEFAULT_GENERATION: GenerationSettings = {
   temperature: 0.5,
   top_p: 0.85,
   top_k: 40,
-  max_new_tokens: 128,
+  max_new_tokens: 1024,
   min_new_tokens: 1,
   repetition_penalty: 1.15,
   do_sample: true,
@@ -118,6 +119,7 @@ function App() {
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [generation, setGeneration] = useState<GenerationSettings>(DEFAULT_GENERATION);
   const [isSending, setIsSending] = useState(false);
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
@@ -236,6 +238,8 @@ function App() {
     }));
     setMessageDraft("");
     setIsSending(true);
+    const requestId = createId("req");
+    setActiveRequestId(requestId);
     setError(null);
 
     const history: ChatMessagePayload[] = previousMessages.map((message) => ({
@@ -245,13 +249,15 @@ function App() {
 
     try {
       const response = await sendChatMessage(backendUrl, {
+        request_id: requestId,
         message: content,
         history,
         system_prompt: systemPrompt.trim() || null,
         generation,
       });
 
-      const assistantMessage = createMessage("assistant", response.answer || "(empty response)");
+      const prefix = response.cancelled ? "Stopped.\n\n" : "";
+      const assistantMessage = createMessage("assistant", `${prefix}${response.answer || "(empty response)"}`);
       updateActiveChat((chat) => ({
         ...chat,
         messages: [...chat.messages, assistantMessage],
@@ -267,6 +273,18 @@ function App() {
       }));
     } finally {
       setIsSending(false);
+      setActiveRequestId(null);
+    }
+  }
+
+  async function stopGeneration() {
+    if (!activeRequestId) return;
+
+    try {
+      await cancelChatRequest(backendUrl, activeRequestId);
+    } catch (unknownError) {
+      const message = unknownError instanceof Error ? unknownError.message : "Unable to stop generation";
+      setError(message);
     }
   }
 
@@ -407,8 +425,14 @@ function App() {
                   }
                 }}
               />
-              <button type="submit" disabled={!messageDraft.trim() || isSending}>
-                <Send size={18} />
+              <button
+                className={isSending ? "stopButton" : ""}
+                type={isSending ? "button" : "submit"}
+                disabled={!isSending && !messageDraft.trim()}
+                onClick={isSending ? stopGeneration : undefined}
+                aria-label={isSending ? "Stop generation" : "Send message"}
+              >
+                {isSending ? <Square size={17} fill="currentColor" /> : <Send size={18} />}
               </button>
             </form>
           </section>

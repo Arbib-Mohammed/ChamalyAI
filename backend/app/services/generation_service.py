@@ -33,9 +33,9 @@ class GenerationService:
         )
 
         started = time.perf_counter()
-        result = self.model_manager.generate(prompt_text, generation_settings)
+        result = self.model_manager.generate(prompt_text, generation_settings, request.request_id)
         elapsed = time.perf_counter() - started
-        logger.info("Generated response in %.2fs", elapsed)
+        logger.info("Generated response in %.2fs cancelled=%s", elapsed, result.cancelled)
 
         return ChatResponse(
             answer=result.text,
@@ -43,6 +43,7 @@ class GenerationService:
             generation_seconds=round(elapsed, 3),
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
+            cancelled=result.cancelled,
         )
 
     def default_generation_settings(self) -> GenerationSettings:

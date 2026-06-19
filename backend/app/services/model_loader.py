@@ -17,6 +17,7 @@ class GenerationResult:
     text: str
     prompt_tokens: int | None
     completion_tokens: int | None
+    cancelled: bool = False
 
 
 class ModelNotLoadedError(RuntimeError):
@@ -25,6 +26,37 @@ class ModelNotLoadedError(RuntimeError):
 
 class UnsupportedModelBackendError(RuntimeError):
     pass
+
+
+class CancellationRegistry:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._events: dict[str, threading.Event] = {}
+
+    def start(self, request_id: str | None) -> threading.Event | None:
+        if not request_id:
+            return None
+
+        event = threading.Event()
+        with self._lock:
+            self._events[request_id] = event
+        return event
+
+    def cancel(self, request_id: str) -> bool:
+        with self._lock:
+            event = self._events.get(request_id)
+        if event is None:
+            return False
+
+        event.set()
+        return True
+
+    def finish(self, request_id: str | None) -> None:
+        if not request_id:
+            return
+
+        with self._lock:
+            self._events.pop(request_id, None)
 
 
 class UnslothModelRunner:
@@ -97,11 +129,21 @@ class UnslothModelRunner:
         )
         return self.load_seconds
 
-    def generate(self, prompt_text: str, settings: GenerationSettings) -> GenerationResult:
+    def generate(
+        self,
+        prompt_text: str,
+        settings: GenerationSettings,
+        cancel_event: threading.Event | None = None,
+    ) -> GenerationResult:
         if not self.is_loaded:
             raise ModelNotLoadedError("Model is not loaded. Call POST /api/model/load first.")
 
         import torch
+        from transformers import StoppingCriteria, StoppingCriteriaList
+
+        class CancellationStoppingCriteria(StoppingCriteria):
+            def __call__(self, input_ids: Any, scores: Any, **kwargs: Any) -> bool:
+                return bool(cancel_event and cancel_event.is_set())
 
         inputs = self.tokenizer(prompt_text, return_tensors="pt")
         if hasattr(self.model, "device"):
@@ -116,6 +158,10 @@ class UnslothModelRunner:
             settings.top_p,
         )
 
+        stopping_criteria = StoppingCriteriaList()
+        if cancel_event is not None:
+            stopping_criteria.append(CancellationStoppingCriteria())
+
         with torch.inference_mode():
             output_ids = self.model.generate(
                 **inputs,
@@ -128,6 +174,7 @@ class UnslothModelRunner:
                 do_sample=settings.do_sample,
                 pad_token_id=self.tokenizer.pad_token_id,
                 eos_token_id=self.tokenizer.eos_token_id,
+                stopping_criteria=stopping_criteria,
             )
 
         completion_ids = output_ids[0][prompt_tokens:]
@@ -137,6 +184,7 @@ class UnslothModelRunner:
             text=text,
             prompt_tokens=prompt_tokens,
             completion_tokens=int(completion_ids.shape[-1]),
+            cancelled=bool(cancel_event and cancel_event.is_set()),
         )
 
     def status_details(self) -> dict[str, str | int | float | bool | None]:
@@ -192,6 +240,7 @@ class ModelManager:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._lock = threading.Lock()
+        self._cancellations = CancellationRegistry()
         self.runner = self._create_runner(settings)
 
     def _create_runner(self, settings: Settings) -> UnslothModelRunner:
@@ -207,9 +256,21 @@ class ModelManager:
         with self._lock:
             return self.runner.load()
 
-    def generate(self, prompt_text: str, settings: GenerationSettings) -> GenerationResult:
+    def generate(
+        self,
+        prompt_text: str,
+        settings: GenerationSettings,
+        request_id: str | None = None,
+    ) -> GenerationResult:
+        cancel_event = self._cancellations.start(request_id)
         with self._lock:
-            return self.runner.generate(prompt_text, settings)
+            try:
+                return self.runner.generate(prompt_text, settings, cancel_event)
+            finally:
+                self._cancellations.finish(request_id)
+
+    def cancel(self, request_id: str) -> bool:
+        return self._cancellations.cancel(request_id)
 
     def status_details(self) -> dict[str, str | int | float | bool | None]:
         return self.runner.status_details()

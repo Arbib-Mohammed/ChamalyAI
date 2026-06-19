@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.chat import CancelChatResponse, ChatRequest, ChatResponse
 from app.services.dependencies import GenerationServiceDep, ModelManagerDep
 from app.services.model_loader import ModelNotLoadedError
 
@@ -35,3 +35,13 @@ def chat(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Generation failed: {exc}",
         ) from exc
+
+
+@router.post("/cancel/{request_id}", response_model=CancelChatResponse)
+def cancel_chat(request_id: str, model_manager: ModelManagerDep) -> CancelChatResponse:
+    cancelled = model_manager.cancel(request_id)
+    return CancelChatResponse(
+        request_id=request_id,
+        cancelled=cancelled,
+        message="Cancellation requested." if cancelled else "No active generation found for this request_id.",
+    )

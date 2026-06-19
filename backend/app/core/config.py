@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     default_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     default_top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     default_top_k: int = Field(default=50, ge=0)
-    default_max_new_tokens: int = Field(default=256, ge=1)
+    default_max_new_tokens: int = Field(default=1024, ge=1)
     default_min_new_tokens: int = Field(default=1, ge=0)
     default_repetition_penalty: float = Field(default=1.05, ge=0.1)
 
