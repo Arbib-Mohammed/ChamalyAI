@@ -13,8 +13,12 @@ def main() -> None:
     ngrok_token = os.environ.get("NGROK_AUTHTOKEN")
     if ngrok_token:
         ngrok.set_auth_token(ngrok_token)
+    else:
+        print("WARNING: NGROK_AUTHTOKEN is not set. The tunnel may fail or be rate limited.")
 
-    public_url = ngrok.connect(port, "http")
+    tunnel = ngrok.connect(port, "http")
+    public_url = tunnel.public_url.rstrip("/")
+
     print("=" * 70)
     print("Chamaliya backend is starting")
     print(f"Local API   : http://127.0.0.1:{port}")
