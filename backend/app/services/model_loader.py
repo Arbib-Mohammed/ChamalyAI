@@ -208,6 +208,8 @@ class UnslothModelRunner:
             "<eos>",
             "<start_of_turn>",
             "<end_of_turn>",
+            "<turn|>",
+            "<|turn>",
             "model\n",
             "assistant\n",
             "user\n",
@@ -226,11 +228,14 @@ class UnslothModelRunner:
             "\nالمساعد:",
             "<start_of_turn>",
             "<end_of_turn>",
+            "<turn|>",
+            "<|turn>",
         ]
         for marker in stop_markers:
             if marker in cleaned:
                 cleaned = cleaned.split(marker)[0].strip()
 
+        cleaned = re.sub(r"(?:<\|?turn\|?>)+", "", cleaned)
         cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
         cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
         return cleaned.strip()

@@ -94,6 +94,13 @@ function titleFromMessage(message: string): string {
   return normalized.length > 34 ? `${normalized.slice(0, 34)}...` : normalized;
 }
 
+function parseNumber(value: string, fallback: number): number {
+  const normalized = value.replace(",", ".").trim();
+  if (normalized === "") return fallback;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function loadStoredChats(): ChatSession[] {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (!stored) return [createChat()];
@@ -462,7 +469,9 @@ function App() {
                   max="2"
                   step="0.1"
                   value={generation.temperature}
-                  onChange={(event) => updateGeneration("temperature", Number(event.target.value))}
+                  onChange={(event) =>
+                    updateGeneration("temperature", parseNumber(event.target.value, generation.temperature))
+                  }
                 />
               </label>
 
@@ -474,7 +483,7 @@ function App() {
                   max="1"
                   step="0.05"
                   value={generation.top_p}
-                  onChange={(event) => updateGeneration("top_p", Number(event.target.value))}
+                  onChange={(event) => updateGeneration("top_p", parseNumber(event.target.value, generation.top_p))}
                 />
               </label>
 
@@ -485,7 +494,7 @@ function App() {
                   min="0"
                   step="1"
                   value={generation.top_k}
-                  onChange={(event) => updateGeneration("top_k", Number(event.target.value))}
+                  onChange={(event) => updateGeneration("top_k", Math.trunc(parseNumber(event.target.value, generation.top_k)))}
                 />
               </label>
 
@@ -496,7 +505,12 @@ function App() {
                   min="1"
                   step="1"
                   value={generation.max_new_tokens}
-                  onChange={(event) => updateGeneration("max_new_tokens", Number(event.target.value))}
+                  onChange={(event) =>
+                    updateGeneration(
+                      "max_new_tokens",
+                      Math.max(1, Math.trunc(parseNumber(event.target.value, generation.max_new_tokens))),
+                    )
+                  }
                 />
               </label>
 
@@ -507,7 +521,12 @@ function App() {
                   min="0"
                   step="1"
                   value={generation.min_new_tokens}
-                  onChange={(event) => updateGeneration("min_new_tokens", Number(event.target.value))}
+                  onChange={(event) =>
+                    updateGeneration(
+                      "min_new_tokens",
+                      Math.max(0, Math.trunc(parseNumber(event.target.value, generation.min_new_tokens))),
+                    )
+                  }
                 />
               </label>
 
@@ -518,7 +537,12 @@ function App() {
                   min="0.1"
                   step="0.05"
                   value={generation.repetition_penalty}
-                  onChange={(event) => updateGeneration("repetition_penalty", Number(event.target.value))}
+                  onChange={(event) =>
+                    updateGeneration(
+                      "repetition_penalty",
+                      parseNumber(event.target.value, generation.repetition_penalty),
+                    )
+                  }
                 />
               </label>
 
