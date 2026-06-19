@@ -1,0 +1,48 @@
+from functools import lru_cache
+from typing import Annotated
+
+from fastapi import Depends
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Chamaliya Chat API"
+    app_env: str = "development"
+    log_level: str = "INFO"
+
+    host: str = "0.0.0.0"
+    port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    model_id: str = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
+    model_backend: str = "unsloth"
+    hf_token_env: str = "HF_TOKEN2"
+    max_seq_length: int = 1024
+    load_in_4bit: bool = True
+    device: str = "cuda"
+
+    default_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    default_top_p: float = Field(default=0.9, ge=0.0, le=1.0)
+    default_top_k: int = Field(default=50, ge=0)
+    default_max_new_tokens: int = Field(default=256, ge=1)
+    default_min_new_tokens: int = Field(default=1, ge=0)
+    default_repetition_penalty: float = Field(default=1.05, ge=0.1)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
