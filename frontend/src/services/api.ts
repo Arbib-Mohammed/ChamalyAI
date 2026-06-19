@@ -8,6 +8,7 @@ async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     headers: {
       Accept: "application/json",
+      "ngrok-skip-browser-warning": "true",
     },
   });
 
