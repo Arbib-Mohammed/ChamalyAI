@@ -1,4 +1,10 @@
-import type { HealthResponse, ModelStatusResponse } from "../types/api";
+import type {
+  ChatRequest,
+  ChatResponse,
+  HealthResponse,
+  ModelLoadResponse,
+  ModelStatusResponse,
+} from "../types/api";
 
 function normalizeBackendUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
@@ -19,10 +25,45 @@ async function getJson<T>(url: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function postJson<TResponse, TBody>(url: string, body?: TBody): Promise<TResponse> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "ngrok-skip-browser-warning": "true",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    let detail = `${response.status}: ${response.statusText}`;
+    try {
+      const errorBody = (await response.json()) as { detail?: string };
+      if (errorBody.detail) {
+        detail = errorBody.detail;
+      }
+    } catch {
+      // Keep the HTTP status fallback when the response is not JSON.
+    }
+    throw new Error(detail);
+  }
+
+  return response.json() as Promise<TResponse>;
+}
+
 export function getBackendHealth(backendUrl: string): Promise<HealthResponse> {
   return getJson<HealthResponse>(`${normalizeBackendUrl(backendUrl)}/api/health`);
 }
 
 export function getModelStatus(backendUrl: string): Promise<ModelStatusResponse> {
   return getJson<ModelStatusResponse>(`${normalizeBackendUrl(backendUrl)}/api/model/status`);
+}
+
+export function loadModel(backendUrl: string): Promise<ModelLoadResponse> {
+  return postJson<ModelLoadResponse, undefined>(`${normalizeBackendUrl(backendUrl)}/api/model/load`);
+}
+
+export function sendChatMessage(backendUrl: string, request: ChatRequest): Promise<ChatResponse> {
+  return postJson<ChatResponse, ChatRequest>(`${normalizeBackendUrl(backendUrl)}/api/chat`, request);
 }

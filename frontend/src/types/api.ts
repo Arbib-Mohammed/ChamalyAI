@@ -12,4 +12,44 @@ export type ModelStatusResponse = {
   model_backend: string;
   device: string;
   message: string;
+  details?: Record<string, string | number | boolean | null>;
+};
+
+export type ModelLoadResponse = {
+  loaded: boolean;
+  model_id: string;
+  message: string;
+  load_seconds: number | null;
+};
+
+export type ChatRole = "user" | "assistant" | "system";
+
+export type ChatMessagePayload = {
+  role: ChatRole;
+  content: string;
+};
+
+export type GenerationSettings = {
+  temperature: number;
+  top_p: number;
+  top_k: number;
+  max_new_tokens: number;
+  min_new_tokens: number;
+  repetition_penalty: number;
+  do_sample: boolean;
+};
+
+export type ChatRequest = {
+  message: string;
+  history: ChatMessagePayload[];
+  system_prompt: string | null;
+  generation: GenerationSettings;
+};
+
+export type ChatResponse = {
+  answer: string;
+  model_id: string;
+  generation_seconds: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
 };

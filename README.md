@@ -300,7 +300,9 @@ Exemple request body pour `POST /api/chat`:
 
 Objectif: construire l'interface finale de conversation.
 
-Travail prevu:
+Statut: implemente sur la branche `chamaliya-chat-v1`.
+
+Travail realise:
 
 - Construire layout type ChatGPT: sidebar + conversation + input.
 - Ajouter creation de chat.
@@ -318,6 +320,27 @@ Critere de validation:
 - Chaque chat garde son contexte.
 - Le modele peut repondre a une information donnee plus tot dans la meme conversation, si elle reste dans la limite du contexte.
 - Le frontend peut basculer entre backend local et backend Kaggle/ngrok.
+
+Commandes V2:
+
+```powershell
+cd "C:\desctop folder\ENIAD\SATAGE_PFE\chamaliya-chat-app\frontend"
+npm run dev
+```
+
+Dans l'interface, mets l'URL backend de base:
+
+```text
+http://127.0.0.1:8000
+```
+
+ou l'URL ngrok Kaggle:
+
+```text
+https://xxxx.ngrok-free.app
+```
+
+Ne mets pas `/api/health` dans le champ URL backend. Le frontend ajoute lui-meme les routes API.
 
 ## Workflow Kaggle + ngrok
 

@@ -1,10 +1,109 @@
-import { RefreshCw, Server, Settings } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Loader2,
+  Menu,
+  MessageSquarePlus,
+  MoreHorizontal,
+  Pencil,
+  RefreshCw,
+  Send,
+  Server,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { getBackendHealth, getModelStatus } from "./services/api";
-import type { HealthResponse, ModelStatusResponse } from "./types/api";
+import { getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "./services/api";
+import type {
+  ChatMessagePayload,
+  GenerationSettings,
+  HealthResponse,
+  ModelStatusResponse,
+} from "./types/api";
 
 type ConnectionState = "idle" | "checking" | "connected" | "failed";
+type MessageRole = "user" | "assistant";
+
+type ChatMessage = {
+  id: string;
+  role: MessageRole;
+  content: string;
+  createdAt: string;
+};
+
+type ChatSession = {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+const STORAGE_KEY = "chamaliya-chat-v2";
+const DEFAULT_SYSTEM_PROMPT = `أنت مساعد كيهضر بلهجة شمال المغرب / الشمال المغربي.
+جاوب مباشرة على سؤال المستخدم.
+ماتخرجش على الموضوع.
+ماتكتبش جواب طويل بلا فائدة.
+استعمل العربية والدارجة المغربية الشمالية ما أمكن.
+تجنب الفرنسية والإنجليزية إلا إذا كان السؤال تقني وضروري.
+إلى كان السؤال كيطلب خطوات، عط جواب منظم وواضح.`;
+
+const DEFAULT_GENERATION: GenerationSettings = {
+  temperature: 0.5,
+  top_p: 0.85,
+  top_k: 40,
+  max_new_tokens: 128,
+  min_new_tokens: 1,
+  repetition_penalty: 1.15,
+  do_sample: true,
+};
+
+function createId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function createChat(title = "New chat"): ChatSession {
+  const now = nowIso();
+  return {
+    id: createId("chat"),
+    title,
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function createMessage(role: MessageRole, content: string): ChatMessage {
+  return {
+    id: createId("msg"),
+    role,
+    content,
+    createdAt: nowIso(),
+  };
+}
+
+function titleFromMessage(message: string): string {
+  const normalized = message.trim().replace(/\s+/g, " ");
+  if (!normalized) return "New chat";
+  return normalized.length > 34 ? `${normalized.slice(0, 34)}...` : normalized;
+}
+
+function loadStoredChats(): ChatSession[] {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (!stored) return [createChat()];
+
+  try {
+    const parsed = JSON.parse(stored) as ChatSession[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [createChat()];
+  } catch {
+    return [createChat()];
+  }
+}
 
 function App() {
   const defaultBackendUrl = import.meta.env.VITE_BACKEND_URL ?? "http://localhost:8000";
@@ -13,20 +112,81 @@ function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelStatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chats, setChats] = useState<ChatSession[]>(loadStoredChats);
+  const [activeChatId, setActiveChatId] = useState(() => chats[0]?.id ?? "");
+  const [messageDraft, setMessageDraft] = useState("");
+  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
+  const [generation, setGeneration] = useState<GenerationSettings>(DEFAULT_GENERATION);
+  const [isSending, setIsSending] = useState(false);
+  const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(true);
+
+  const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  }, [chats]);
 
   const statusLabel = useMemo(() => {
     if (connectionState === "checking") return "Checking";
-    if (connectionState === "connected") return "Connected";
+    if (connectionState === "connected") return modelStatus?.loaded ? "Model ready" : "Connected";
     if (connectionState === "failed") return "Failed";
     return "Not checked";
-  }, [connectionState]);
+  }, [connectionState, modelStatus?.loaded]);
+
+  function updateActiveChat(updater: (chat: ChatSession) => ChatSession) {
+    setChats((current) => current.map((chat) => (chat.id === activeChat.id ? updater(chat) : chat)));
+  }
+
+  function createNewChat() {
+    const chat = createChat();
+    setChats((current) => [chat, ...current]);
+    setActiveChatId(chat.id);
+    setOpenMenuId(null);
+  }
+
+  function deleteChat(chatId: string) {
+    setChats((current) => {
+      const remaining = current.filter((chat) => chat.id !== chatId);
+      if (remaining.length === 0) {
+        const replacement = createChat();
+        setActiveChatId(replacement.id);
+        return [replacement];
+      }
+
+      if (activeChatId === chatId) {
+        setActiveChatId(remaining[0].id);
+      }
+      return remaining;
+    });
+    setOpenMenuId(null);
+  }
+
+  function startRename(chat: ChatSession) {
+    setRenamingChatId(chat.id);
+    setRenameDraft(chat.title);
+    setOpenMenuId(null);
+  }
+
+  function submitRename(event: FormEvent) {
+    event.preventDefault();
+    const nextTitle = renameDraft.trim() || "Untitled chat";
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === renamingChatId ? { ...chat, title: nextTitle, updatedAt: nowIso() } : chat,
+      ),
+    );
+    setRenamingChatId(null);
+    setRenameDraft("");
+  }
 
   async function checkBackend(event?: FormEvent) {
     event?.preventDefault();
     setConnectionState("checking");
     setError(null);
-    setHealth(null);
-    setModelStatus(null);
 
     try {
       const [healthResponse, modelResponse] = await Promise.all([
@@ -43,6 +203,77 @@ function App() {
     }
   }
 
+  async function handleLoadModel() {
+    setIsLoadingModel(true);
+    setError(null);
+    try {
+      await loadModel(backendUrl);
+      const status = await getModelStatus(backendUrl);
+      setModelStatus(status);
+      setConnectionState("connected");
+    } catch (unknownError) {
+      const message = unknownError instanceof Error ? unknownError.message : "Unable to load model";
+      setError(message);
+    } finally {
+      setIsLoadingModel(false);
+    }
+  }
+
+  async function submitMessage(event: FormEvent) {
+    event.preventDefault();
+    const content = messageDraft.trim();
+    if (!content || isSending || !activeChat) return;
+
+    const userMessage = createMessage("user", content);
+    const previousMessages = activeChat.messages;
+    const nextTitle = previousMessages.length === 0 ? titleFromMessage(content) : activeChat.title;
+
+    updateActiveChat((chat) => ({
+      ...chat,
+      title: nextTitle,
+      messages: [...chat.messages, userMessage],
+      updatedAt: nowIso(),
+    }));
+    setMessageDraft("");
+    setIsSending(true);
+    setError(null);
+
+    const history: ChatMessagePayload[] = previousMessages.map((message) => ({
+      role: message.role,
+      content: message.content,
+    }));
+
+    try {
+      const response = await sendChatMessage(backendUrl, {
+        message: content,
+        history,
+        system_prompt: systemPrompt.trim() || null,
+        generation,
+      });
+
+      const assistantMessage = createMessage("assistant", response.answer || "(empty response)");
+      updateActiveChat((chat) => ({
+        ...chat,
+        messages: [...chat.messages, assistantMessage],
+        updatedAt: nowIso(),
+      }));
+    } catch (unknownError) {
+      const message = unknownError instanceof Error ? unknownError.message : "Chat request failed";
+      setError(message);
+      updateActiveChat((chat) => ({
+        ...chat,
+        messages: [...chat.messages, createMessage("assistant", `Error: ${message}`)],
+        updatedAt: nowIso(),
+      }));
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  function updateGeneration<K extends keyof GenerationSettings>(key: K, value: GenerationSettings[K]) {
+    setGeneration((current) => ({ ...current, [key]: value }));
+  }
+
   return (
     <main className="shell">
       <aside className="sidebar">
@@ -50,67 +281,239 @@ function App() {
           <span className="brandMark">C</span>
           <div>
             <strong>Chamaliya</strong>
-            <span>V0 connectivity</span>
+            <span>Chat workspace</span>
           </div>
         </div>
 
-        <button className="newChatButton" type="button" disabled>
-          New chat in V2
+        <button className="newChatButton" type="button" onClick={createNewChat}>
+          <MessageSquarePlus size={18} />
+          New chat
         </button>
 
-        <div className="sidebarNote">
-          V0 verifies backend/frontend wiring only. Chat, history, rename and delete actions start in V2.
+        <div className="chatList">
+          {chats.map((chat) => (
+            <div className={`chatListItem ${chat.id === activeChat.id ? "active" : ""}`} key={chat.id}>
+              {renamingChatId === chat.id ? (
+                <form className="renameForm" onSubmit={submitRename}>
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(event) => setRenameDraft(event.target.value)}
+                    onBlur={submitRename}
+                  />
+                </form>
+              ) : (
+                <button className="chatTitleButton" type="button" onClick={() => setActiveChatId(chat.id)}>
+                  {chat.title}
+                </button>
+              )}
+              <button
+                className="iconButton"
+                type="button"
+                aria-label="Chat actions"
+                onClick={() => setOpenMenuId(openMenuId === chat.id ? null : chat.id)}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+              {openMenuId === chat.id ? (
+                <div className="chatMenu">
+                  <button type="button" onClick={() => startRename(chat)}>
+                    <Pencil size={16} />
+                    Rename
+                  </button>
+                  <button type="button" onClick={() => deleteChat(chat.id)}>
+                    <Trash2 size={16} />
+                    Delete
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ))}
         </div>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
-          <div>
-            <h1>Backend Connection</h1>
-            <p>Use this screen to verify local, Kaggle/ngrok, or cloud backend access.</p>
-          </div>
-          <div className={`statusPill ${connectionState}`}>{statusLabel}</div>
-        </header>
-
-        <section className="panel">
-          <div className="panelHeader">
-            <Server size={20} />
-            <h2>API URL</h2>
-          </div>
-
           <form className="connectionForm" onSubmit={checkBackend}>
+            <Server size={18} />
             <input
               aria-label="Backend URL"
               value={backendUrl}
               onChange={(event) => setBackendUrl(event.target.value)}
-              placeholder="http://localhost:8000"
+              placeholder="https://xxxx.ngrok-free.app"
             />
             <button type="submit" disabled={connectionState === "checking"}>
-              <RefreshCw size={18} />
+              <RefreshCw size={17} />
               Check
             </button>
+            <button type="button" onClick={handleLoadModel} disabled={isLoadingModel}>
+              <Loader2 className={isLoadingModel ? "spin" : ""} size={17} />
+              Load
+            </button>
           </form>
+          <button className="settingsToggle" type="button" onClick={() => setSettingsOpen((value) => !value)}>
+            {settingsOpen ? <X size={18} /> : <Menu size={18} />}
+            Settings
+          </button>
+          <div className={`statusPill ${connectionState}`}>
+            {modelStatus?.loaded ? <CheckCircle2 size={16} /> : null}
+            {statusLabel}
+          </div>
+        </header>
 
-          {error ? <div className="errorBox">{error}</div> : null}
-        </section>
+        {error ? <div className="errorBox">{error}</div> : null}
 
-        <section className="grid">
-          <article className="panel">
-            <div className="panelHeader">
-              <Settings size={20} />
-              <h2>Health</h2>
+        <div className={`chatLayout ${settingsOpen ? "withSettings" : ""}`}>
+          <section className="conversation">
+            <div className="messageScroller">
+              {activeChat.messages.length === 0 ? (
+                <div className="emptyState">
+                  <h1>Chamaliya Chat</h1>
+                  <p>Start a conversation with the Kaggle/ngrok backend once the model is loaded.</p>
+                </div>
+              ) : (
+                activeChat.messages.map((message) => (
+                  <article className={`messageRow ${message.role}`} key={message.id}>
+                    <div className="messageBubble">
+                      <span>{message.role === "user" ? "You" : "Chamaliya"}</span>
+                      <p>{message.content}</p>
+                    </div>
+                  </article>
+                ))
+              )}
+              {isSending ? (
+                <article className="messageRow assistant">
+                  <div className="messageBubble">
+                    <span>Chamaliya</span>
+                    <p className="typing">
+                      <Loader2 className="spin" size={16} />
+                      Generating...
+                    </p>
+                  </div>
+                </article>
+              ) : null}
             </div>
-            <pre>{health ? JSON.stringify(health, null, 2) : "No health response yet."}</pre>
-          </article>
 
-          <article className="panel">
-            <div className="panelHeader">
-              <Server size={20} />
-              <h2>Model Status</h2>
-            </div>
-            <pre>{modelStatus ? JSON.stringify(modelStatus, null, 2) : "No model status yet."}</pre>
-          </article>
-        </section>
+            <form className="composer" onSubmit={submitMessage}>
+              <textarea
+                value={messageDraft}
+                onChange={(event) => setMessageDraft(event.target.value)}
+                placeholder="Message Chamaliya..."
+                rows={2}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submitMessage(event);
+                  }
+                }}
+              />
+              <button type="submit" disabled={!messageDraft.trim() || isSending}>
+                <Send size={18} />
+              </button>
+            </form>
+          </section>
+
+          {settingsOpen ? (
+            <aside className="settingsPanel">
+              <div className="panelHeader">
+                <Settings size={20} />
+                <h2>Generation</h2>
+              </div>
+
+              <label>
+                System prompt
+                <textarea
+                  className="systemPrompt"
+                  value={systemPrompt}
+                  onChange={(event) => setSystemPrompt(event.target.value)}
+                  rows={7}
+                />
+              </label>
+
+              <label>
+                Temperature
+                <input
+                  type="number"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={generation.temperature}
+                  onChange={(event) => updateGeneration("temperature", Number(event.target.value))}
+                />
+              </label>
+
+              <label>
+                Top p
+                <input
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={generation.top_p}
+                  onChange={(event) => updateGeneration("top_p", Number(event.target.value))}
+                />
+              </label>
+
+              <label>
+                Top k
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={generation.top_k}
+                  onChange={(event) => updateGeneration("top_k", Number(event.target.value))}
+                />
+              </label>
+
+              <label>
+                Max tokens
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={generation.max_new_tokens}
+                  onChange={(event) => updateGeneration("max_new_tokens", Number(event.target.value))}
+                />
+              </label>
+
+              <label>
+                Min tokens
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={generation.min_new_tokens}
+                  onChange={(event) => updateGeneration("min_new_tokens", Number(event.target.value))}
+                />
+              </label>
+
+              <label>
+                Repetition penalty
+                <input
+                  type="number"
+                  min="0.1"
+                  step="0.05"
+                  value={generation.repetition_penalty}
+                  onChange={(event) => updateGeneration("repetition_penalty", Number(event.target.value))}
+                />
+              </label>
+
+              <label className="checkboxLabel">
+                <input
+                  type="checkbox"
+                  checked={generation.do_sample}
+                  onChange={(event) => updateGeneration("do_sample", event.target.checked)}
+                />
+                Sampling
+              </label>
+
+              <div className="statusBox">
+                <strong>{health?.app_name ?? "Backend not checked"}</strong>
+                <span>{modelStatus?.message ?? "Run Check after setting the backend URL."}</span>
+              </div>
+            </aside>
+          ) : null}
+        </div>
       </section>
     </main>
   );
