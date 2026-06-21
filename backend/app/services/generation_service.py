@@ -27,10 +27,9 @@ class GenerationService:
             history=request.history,
             system_prompt=request.system_prompt,
         )
-        gemma_messages = self.prompt_builder.build_gemma4_messages(messages)
 
         started = time.perf_counter()
-        result = self.model_manager.generate(gemma_messages, generation_settings, request.request_id)
+        result = self.model_manager.generate(messages, generation_settings, request.request_id)
         elapsed = time.perf_counter() - started
         logger.info("Generated response in %.2fs cancelled=%s", elapsed, result.cancelled)
 
@@ -51,4 +50,5 @@ class GenerationService:
             max_new_tokens=self.settings.default_max_new_tokens,
             min_new_tokens=self.settings.default_min_new_tokens,
             repetition_penalty=self.settings.default_repetition_penalty,
+            do_sample=True,
         )

@@ -25,6 +25,11 @@ import type {
 
 type ConnectionState = "idle" | "checking" | "connected" | "failed";
 type MessageRole = "user" | "assistant";
+type CheckpointOption = {
+  label: string;
+  modelId: string | null;
+  subfolder: string | null;
+};
 
 type ChatMessage = {
   id: string;
@@ -42,6 +47,24 @@ type ChatSession = {
 };
 
 const STORAGE_KEY = "chamaliya-chat-v2";
+const CHECKPOINT_OPTIONS: CheckpointOption[] = [
+  { label: "Configured/default model", modelId: null, subfolder: null },
+  {
+    label: "Epoch 01",
+    modelId: "arbib/darija-gemma-checkpoints",
+    subfolder: "epoch-checkpoints/epoch-01",
+  },
+  {
+    label: "Epoch 02",
+    modelId: "arbib/darija-gemma-checkpoints",
+    subfolder: "epoch-checkpoints/epoch-02",
+  },
+  {
+    label: "Epoch 03",
+    modelId: "arbib/darija-gemma-checkpoints",
+    subfolder: "epoch-checkpoints/epoch-03",
+  },
+];
 const DEFAULT_SYSTEM_PROMPT = `أنت مساعد كيهضر بلهجة شمال المغرب / الشمال المغربي.
 جاوب مباشرة على سؤال المستخدم.
 ماتخرجش على الموضوع.
@@ -51,12 +74,12 @@ const DEFAULT_SYSTEM_PROMPT = `أنت مساعد كيهضر بلهجة شمال 
 إلى كان السؤال كيطلب خطوات، عط جواب منظم وواضح.`;
 
 const DEFAULT_GENERATION: GenerationSettings = {
-  temperature: 0.5,
-  top_p: 0.85,
+  temperature: 0.7,
+  top_p: 0.9,
   top_k: 40,
   max_new_tokens: 1024,
   min_new_tokens: 1,
-  repetition_penalty: 1.15,
+  repetition_penalty: 1.18,
   do_sample: true,
 };
 
@@ -128,6 +151,7 @@ function App() {
   const [isSending, setIsSending] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const [selectedCheckpoint, setSelectedCheckpoint] = useState(CHECKPOINT_OPTIONS[0].label);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -213,10 +237,19 @@ function App() {
   }
 
   async function handleLoadModel() {
+    const checkpoint = CHECKPOINT_OPTIONS.find((option) => option.label === selectedCheckpoint) ?? CHECKPOINT_OPTIONS[0];
     setIsLoadingModel(true);
     setError(null);
     try {
-      await loadModel(backendUrl);
+      await loadModel(
+        backendUrl,
+        checkpoint.modelId
+          ? {
+              model_id: checkpoint.modelId,
+              model_subfolder: checkpoint.subfolder,
+            }
+          : undefined,
+      );
       const status = await getModelStatus(backendUrl);
       setModelStatus(status);
       setConnectionState("connected");
@@ -452,6 +485,17 @@ function App() {
               </div>
 
               <label>
+                Model checkpoint
+                <select value={selectedCheckpoint} onChange={(event) => setSelectedCheckpoint(event.target.value)}>
+                  {CHECKPOINT_OPTIONS.map((option) => (
+                    <option key={option.label} value={option.label}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
                 System prompt
                 <textarea
                   className="systemPrompt"
@@ -558,6 +602,7 @@ function App() {
               <div className="statusBox">
                 <strong>{health?.app_name ?? "Backend not checked"}</strong>
                 <span>{modelStatus?.message ?? "Run Check after setting the backend URL."}</span>
+                {modelStatus?.model_subfolder ? <span>{modelStatus.model_subfolder}</span> : null}
               </div>
             </aside>
           ) : null}

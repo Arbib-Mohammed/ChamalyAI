@@ -3,6 +3,7 @@ import type {
   ChatResponse,
   CancelChatResponse,
   HealthResponse,
+  ModelLoadRequest,
   ModelLoadResponse,
   ModelStatusResponse,
 } from "../types/api";
@@ -61,8 +62,8 @@ export function getModelStatus(backendUrl: string): Promise<ModelStatusResponse>
   return getJson<ModelStatusResponse>(`${normalizeBackendUrl(backendUrl)}/api/model/status`);
 }
 
-export function loadModel(backendUrl: string): Promise<ModelLoadResponse> {
-  return postJson<ModelLoadResponse, undefined>(`${normalizeBackendUrl(backendUrl)}/api/model/load`);
+export function loadModel(backendUrl: string, request?: ModelLoadRequest): Promise<ModelLoadResponse> {
+  return postJson<ModelLoadResponse, ModelLoadRequest>(`${normalizeBackendUrl(backendUrl)}/api/model/load`, request);
 }
 
 export function sendChatMessage(backendUrl: string, request: ChatRequest): Promise<ChatResponse> {

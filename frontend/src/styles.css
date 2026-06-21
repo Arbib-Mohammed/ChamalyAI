@@ -20,6 +20,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -217,6 +218,7 @@ button {
 
 .connectionForm input,
 .settingsPanel input,
+.settingsPanel select,
 .settingsPanel textarea,
 .composer textarea {
   min-width: 0;
@@ -435,6 +437,11 @@ button:disabled {
 }
 
 .settingsPanel input {
+  min-height: 38px;
+  padding: 0 10px;
+}
+
+.settingsPanel select {
   min-height: 38px;
   padding: 0 10px;
 }

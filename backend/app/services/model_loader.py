@@ -78,12 +78,16 @@ class UnslothModelRunner:
             return self.load_seconds or 0.0
 
         started = time.perf_counter()
-        logger.info("Loading model_id=%s with Unsloth", self.settings.model_id)
+        logger.info(
+            "Loading model_id=%s subfolder=%s with Unsloth",
+            self.settings.model_id,
+            self.settings.model_subfolder,
+        )
 
         try:
-            import torch
             from huggingface_hub import login
-            from unsloth import FastLanguageModel
+            import torch
+            from unsloth import FastModel
         except ImportError as exc:
             raise RuntimeError(
                 "Missing model dependencies. Install backend/requirements-model.txt in the GPU environment."
@@ -99,14 +103,15 @@ class UnslothModelRunner:
                 self.settings.hf_token_env,
             )
 
-        model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=self.settings.model_id,
+        model_name_or_path = self._resolve_model_path(hf_token)
+        model, tokenizer = FastModel.from_pretrained(
+            model_name=model_name_or_path,
             max_seq_length=self.settings.max_seq_length,
             load_in_4bit=self.settings.load_in_4bit,
             dtype=None,
             token=hf_token,
         )
-        FastLanguageModel.for_inference(model)
+        FastModel.for_inference(model)
 
         tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
         if getattr(tokenizer, "pad_token_id", None) is None:
@@ -129,9 +134,26 @@ class UnslothModelRunner:
         )
         return self.load_seconds
 
+    def _resolve_model_path(self, hf_token: str | None) -> str:
+        if not self.settings.model_subfolder:
+            return self.settings.model_id
+
+        from huggingface_hub import snapshot_download
+
+        logger.info(
+            "Resolving model subfolder repo_id=%s subfolder=%s",
+            self.settings.model_id,
+            self.settings.model_subfolder,
+        )
+        repo_path = snapshot_download(
+            repo_id=self.settings.model_id,
+            token=hf_token,
+        )
+        return os.path.join(repo_path, self.settings.model_subfolder)
+
     def generate(
         self,
-        messages: list[dict[str, object]],
+        messages: list[dict[str, str]],
         settings: GenerationSettings,
         cancel_event: threading.Event | None = None,
     ) -> GenerationResult:
@@ -145,12 +167,12 @@ class UnslothModelRunner:
             def __call__(self, input_ids: Any, scores: Any, **kwargs: Any) -> bool:
                 return bool(cancel_event and cancel_event.is_set())
 
-        inputs = self.tokenizer.apply_chat_template(
-            messages,
-            tokenize=True,
-            add_generation_prompt=True,
+        prompt_text = self._build_prompt_text(messages)
+        inputs = self.tokenizer(
+            prompt_text,
             return_tensors="pt",
-            return_dict=True,
+            truncation=True,
+            max_length=self.settings.max_seq_length,
         )
         if hasattr(inputs, "to"):
             inputs = inputs.to(self.model.device)
@@ -170,20 +192,23 @@ class UnslothModelRunner:
         if cancel_event is not None:
             stopping_criteria.append(CancellationStoppingCriteria())
 
+        generation_kwargs: dict[str, Any] = {
+            **inputs,
+            "max_new_tokens": settings.max_new_tokens,
+            "min_new_tokens": settings.min_new_tokens,
+            "do_sample": settings.do_sample,
+            "repetition_penalty": settings.repetition_penalty,
+            "no_repeat_ngram_size": 3,
+            "pad_token_id": self.tokenizer.pad_token_id,
+            "eos_token_id": self.tokenizer.eos_token_id,
+            "stopping_criteria": stopping_criteria,
+        }
+        if settings.do_sample:
+            generation_kwargs["temperature"] = settings.temperature
+            generation_kwargs["top_p"] = settings.top_p
+
         with torch.inference_mode():
-            output_ids = self.model.generate(
-                **inputs,
-                max_new_tokens=settings.max_new_tokens,
-                min_new_tokens=settings.min_new_tokens,
-                temperature=settings.temperature,
-                top_p=settings.top_p,
-                top_k=settings.top_k,
-                repetition_penalty=settings.repetition_penalty,
-                do_sample=settings.do_sample,
-                pad_token_id=self.tokenizer.pad_token_id,
-                eos_token_id=self.tokenizer.eos_token_id,
-                stopping_criteria=stopping_criteria,
-            )
+            output_ids = self.model.generate(**generation_kwargs)
 
         completion_ids = output_ids[0][prompt_tokens:]
         raw_text = self.tokenizer.decode(completion_ids, skip_special_tokens=True)
@@ -195,10 +220,37 @@ class UnslothModelRunner:
             cancelled=bool(cancel_event and cancel_event.is_set()),
         )
 
+    def _build_prompt_text(self, messages: list[dict[str, str]]) -> str:
+        try:
+            text = self.tokenizer.apply_chat_template(
+                messages,
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+            if text:
+                return str(text)
+        except Exception:
+            logger.exception("Tokenizer chat template failed. Falling back to manual prompt format.")
+
+        parts: list[str] = []
+        for item in messages:
+            role = item["role"]
+            content = item["content"]
+            if role == "system":
+                parts.append(content)
+            elif role == "user":
+                parts.append(f"المستخدم: {content}")
+            elif role == "assistant":
+                parts.append(f"المساعد: {content}")
+
+        parts.append("المساعد:")
+        return "\n\n".join(parts)
+
     def status_details(self) -> dict[str, str | int | float | bool | None]:
         return {
             "max_seq_length": self.settings.max_seq_length,
             "load_in_4bit": self.settings.load_in_4bit,
+            "model_subfolder": self.settings.model_subfolder,
             "loaded_at": self.loaded_at,
             "load_seconds": self.load_seconds,
             "device_name": self.device_name,
@@ -265,13 +317,59 @@ class ModelManager:
     def is_loaded(self) -> bool:
         return self.runner.is_loaded
 
-    def load(self) -> float:
+    @property
+    def model_id(self) -> str:
+        return self.runner.settings.model_id
+
+    @property
+    def model_subfolder(self) -> str | None:
+        return self.runner.settings.model_subfolder
+
+    def load(self, model_id: str | None = None, model_subfolder: str | None = None) -> float:
         with self._lock:
+            requested_settings = self._settings_for_request(model_id, model_subfolder)
+            if self._requires_new_runner(requested_settings):
+                logger.info(
+                    "Switching model target from %s subfolder=%s to %s subfolder=%s",
+                    self.runner.settings.model_id,
+                    self.runner.settings.model_subfolder,
+                    requested_settings.model_id,
+                    requested_settings.model_subfolder,
+                )
+                self._release_runner()
+                self.runner = self._create_runner(requested_settings)
             return self.runner.load()
+
+    def _release_runner(self) -> None:
+        try:
+            import gc
+            import torch
+
+            self.runner.model = None
+            self.runner.tokenizer = None
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            logger.exception("Failed to release previous model runner cleanly.")
+
+    def _settings_for_request(self, model_id: str | None, model_subfolder: str | None) -> Settings:
+        updates: dict[str, str | None] = {}
+        if model_id is not None:
+            updates["model_id"] = model_id
+        if model_subfolder is not None:
+            updates["model_subfolder"] = model_subfolder or None
+        return self.settings.model_copy(update=updates) if updates else self.settings
+
+    def _requires_new_runner(self, requested_settings: Settings) -> bool:
+        return (
+            self.runner.settings.model_id != requested_settings.model_id
+            or self.runner.settings.model_subfolder != requested_settings.model_subfolder
+        )
 
     def generate(
         self,
-        messages: list[dict[str, object]],
+        messages: list[dict[str, str]],
         settings: GenerationSettings,
         request_id: str | None = None,
     ) -> GenerationResult:

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     model_id: str = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
+    model_subfolder: str | None = None
     model_backend: str = "unsloth"
     hf_token_env: str = "HF_TOKEN2"
     max_seq_length: int = 1024
@@ -35,7 +36,7 @@ class Settings(BaseSettings):
     default_top_k: int = Field(default=50, ge=0)
     default_max_new_tokens: int = Field(default=1024, ge=1)
     default_min_new_tokens: int = Field(default=1, ge=0)
-    default_repetition_penalty: float = Field(default=1.05, ge=0.1)
+    default_repetition_penalty: float = Field(default=1.18, ge=0.1)
 
     @property
     def cors_origin_list(self) -> list[str]:
