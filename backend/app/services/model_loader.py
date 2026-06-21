@@ -11,6 +11,16 @@ from app.schemas.chat import GenerationSettings
 
 logger = logging.getLogger(__name__)
 
+BASE_ADAPTER_KEY = "base"
+
+
+@dataclass(frozen=True)
+class AdapterSpec:
+    key: str
+    label: str
+    repo_id: str | None = None
+    subfolder: str | None = None
+
 
 @dataclass
 class GenerationResult:
@@ -68,32 +78,53 @@ class UnslothModelRunner:
         self.load_seconds: float | None = None
         self.device_name: str | None = None
         self.vram_gb: float | None = None
+        self.loaded_adapters: set[str] = set()
+        self.active_adapter_key: str = BASE_ADAPTER_KEY
+        self.active_adapter_label: str = "Base model"
+        self._adapter_specs = self._build_adapter_specs(settings)
 
     @property
     def is_loaded(self) -> bool:
         return self.model is not None and self.tokenizer is not None
 
-    def load(self) -> float:
-        if self.is_loaded:
-            return self.load_seconds or 0.0
+    @property
+    def base_model_id(self) -> str:
+        return self.settings.base_model_id
+
+    def load(self, adapter_key: str | None = None) -> float:
+        requested_key = adapter_key or BASE_ADAPTER_KEY
+        if requested_key not in self._adapter_specs:
+            supported = ", ".join(self._adapter_specs)
+            raise ValueError(f"Unknown adapter_key={requested_key}. Supported values: {supported}")
 
         started = time.perf_counter()
+        if not self.is_loaded:
+            self._load_base_model()
+
+        self._activate_adapter(requested_key)
+        elapsed = time.perf_counter() - started
         logger.info(
-            "Loading model_id=%s subfolder=%s with Unsloth",
-            self.settings.model_id,
-            self.settings.model_subfolder,
+            "Model target ready in %.2fs. base=%s active_adapter=%s",
+            elapsed,
+            self.settings.base_model_id,
+            self.active_adapter_key,
         )
+        return elapsed
+
+    def _load_base_model(self) -> None:
+        started = time.perf_counter()
+        logger.info("Loading base model_id=%s with Unsloth", self.settings.base_model_id)
 
         try:
             from huggingface_hub import login
             import torch
-            from unsloth import FastModel
+            from unsloth import FastLanguageModel
         except ImportError as exc:
             raise RuntimeError(
                 "Missing model dependencies. Install backend/requirements-model.txt in the GPU environment."
             ) from exc
 
-        hf_token = os.environ.get(self.settings.hf_token_env)
+        hf_token = self._hf_token()
         if hf_token:
             login(token=hf_token)
             logger.info("Hugging Face login succeeded using env var %s", self.settings.hf_token_env)
@@ -103,15 +134,14 @@ class UnslothModelRunner:
                 self.settings.hf_token_env,
             )
 
-        model_name_or_path = self._resolve_model_path(hf_token)
-        model, tokenizer = FastModel.from_pretrained(
-            model_name=model_name_or_path,
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            model_name=self.settings.base_model_id,
             max_seq_length=self.settings.max_seq_length,
             load_in_4bit=self.settings.load_in_4bit,
             dtype=None,
             token=hf_token,
         )
-        FastModel.for_inference(model)
+        FastLanguageModel.for_inference(model)
 
         tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
         if getattr(tokenizer, "pad_token_id", None) is None:
@@ -127,29 +157,96 @@ class UnslothModelRunner:
             self.vram_gb = round(torch.cuda.memory_allocated() / 1024**3, 2)
 
         logger.info(
-            "Model loaded in %.2fs. device=%s vram_gb=%s",
+            "Base model loaded in %.2fs. device=%s vram_gb=%s",
             self.load_seconds,
             self.device_name or "unknown",
             self.vram_gb,
         )
-        return self.load_seconds
 
-    def _resolve_model_path(self, hf_token: str | None) -> str:
-        if not self.settings.model_subfolder:
-            return self.settings.model_id
+    def _activate_adapter(self, adapter_key: str) -> None:
+        spec = self._adapter_specs[adapter_key]
+        if adapter_key == BASE_ADAPTER_KEY:
+            self._disable_adapter_layers()
+            self.active_adapter_key = spec.key
+            self.active_adapter_label = spec.label
+            return
+
+        if adapter_key not in self.loaded_adapters:
+            self._load_adapter(spec)
+
+        self._enable_adapter_layers()
+        self.model.set_adapter(adapter_key)
+        self.active_adapter_key = spec.key
+        self.active_adapter_label = spec.label
+        logger.info("Activated adapter key=%s label=%s", spec.key, spec.label)
+
+    def _load_adapter(self, spec: AdapterSpec) -> None:
+        if self.model is None:
+            raise ModelNotLoadedError("Base model must be loaded before loading adapters.")
+        if spec.repo_id is None:
+            raise ValueError(f"Adapter {spec.key} has no repo_id configured.")
+
+        try:
+            from peft import PeftModel
+            from unsloth import FastLanguageModel
+        except ImportError as exc:
+            raise RuntimeError("Missing PEFT/Unsloth dependencies for adapter loading.") from exc
+
+        adapter_path = self._resolve_adapter_path(spec)
+        logger.info("Loading adapter key=%s label=%s path=%s", spec.key, spec.label, adapter_path)
+
+        if not self.loaded_adapters:
+            self.model = PeftModel.from_pretrained(
+                self.model,
+                adapter_path,
+                adapter_name=spec.key,
+                token=self._hf_token(),
+            )
+        else:
+            self.model.load_adapter(
+                adapter_path,
+                adapter_name=spec.key,
+                token=self._hf_token(),
+            )
+
+        self.loaded_adapters.add(spec.key)
+        FastLanguageModel.for_inference(self.model)
+
+    def _resolve_adapter_path(self, spec: AdapterSpec) -> str:
+        if not spec.subfolder:
+            return spec.repo_id or ""
 
         from huggingface_hub import snapshot_download
 
-        logger.info(
-            "Resolving model subfolder repo_id=%s subfolder=%s",
-            self.settings.model_id,
-            self.settings.model_subfolder,
-        )
         repo_path = snapshot_download(
-            repo_id=self.settings.model_id,
-            token=hf_token,
+            repo_id=spec.repo_id,
+            repo_type="model",
+            allow_patterns=[f"{spec.subfolder}/*"],
+            token=self._hf_token(),
         )
-        return os.path.join(repo_path, self.settings.model_subfolder)
+        return os.path.join(repo_path, spec.subfolder)
+
+    def _disable_adapter_layers(self) -> None:
+        if self.model is None:
+            return
+        for target in (self.model, getattr(self.model, "base_model", None)):
+            disable = getattr(target, "disable_adapter_layers", None)
+            if callable(disable):
+                disable()
+                logger.info("Adapter layers disabled; using base model only.")
+                return
+
+    def _enable_adapter_layers(self) -> None:
+        if self.model is None:
+            return
+        for target in (self.model, getattr(self.model, "base_model", None)):
+            enable = getattr(target, "enable_adapter_layers", None)
+            if callable(enable):
+                enable()
+                return
+
+    def _hf_token(self) -> str | None:
+        return os.environ.get(self.settings.hf_token_env)
 
     def generate(
         self,
@@ -181,11 +278,12 @@ class UnslothModelRunner:
 
         prompt_tokens = int(inputs["input_ids"].shape[-1])
         logger.info(
-            "Generating response prompt_tokens=%s max_new_tokens=%s temperature=%s top_p=%s",
+            "Generating response prompt_tokens=%s max_new_tokens=%s temperature=%s top_p=%s active_adapter=%s",
             prompt_tokens,
             settings.max_new_tokens,
             settings.temperature,
             settings.top_p,
+            self.active_adapter_key,
         )
 
         stopping_criteria = StoppingCriteriaList()
@@ -248,9 +346,14 @@ class UnslothModelRunner:
 
     def status_details(self) -> dict[str, str | int | float | bool | None]:
         return {
+            "base_model_id": self.settings.base_model_id,
+            "final_adapter_id": self.settings.final_adapter_id,
+            "epoch_adapter_repo_id": self.settings.epoch_adapter_repo_id,
+            "active_adapter_key": self.active_adapter_key,
+            "active_adapter_label": self.active_adapter_label,
+            "loaded_adapters": ",".join(sorted(self.loaded_adapters)),
             "max_seq_length": self.settings.max_seq_length,
             "load_in_4bit": self.settings.load_in_4bit,
-            "model_subfolder": self.settings.model_subfolder,
             "loaded_at": self.loaded_at,
             "load_seconds": self.load_seconds,
             "device_name": self.device_name,
@@ -300,6 +403,34 @@ class UnslothModelRunner:
         cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
         return cleaned.strip()
 
+    def _build_adapter_specs(self, settings: Settings) -> dict[str, AdapterSpec]:
+        return {
+            BASE_ADAPTER_KEY: AdapterSpec(key=BASE_ADAPTER_KEY, label="Base model"),
+            "final": AdapterSpec(
+                key="final",
+                label="Final adapter",
+                repo_id=settings.final_adapter_id,
+            ),
+            "epoch-01": AdapterSpec(
+                key="epoch-01",
+                label="Epoch 01",
+                repo_id=settings.epoch_adapter_repo_id,
+                subfolder="epoch-checkpoints/epoch-01",
+            ),
+            "epoch-02": AdapterSpec(
+                key="epoch-02",
+                label="Epoch 02",
+                repo_id=settings.epoch_adapter_repo_id,
+                subfolder="epoch-checkpoints/epoch-02",
+            ),
+            "epoch-03": AdapterSpec(
+                key="epoch-03",
+                label="Epoch 03",
+                repo_id=settings.epoch_adapter_repo_id,
+                subfolder="epoch-checkpoints/epoch-03",
+            ),
+        }
+
 
 class ModelManager:
     def __init__(self, settings: Settings) -> None:
@@ -318,54 +449,20 @@ class ModelManager:
         return self.runner.is_loaded
 
     @property
-    def model_id(self) -> str:
-        return self.runner.settings.model_id
+    def base_model_id(self) -> str:
+        return self.runner.base_model_id
 
     @property
-    def model_subfolder(self) -> str | None:
-        return self.runner.settings.model_subfolder
+    def active_adapter_key(self) -> str:
+        return self.runner.active_adapter_key
 
-    def load(self, model_id: str | None = None, model_subfolder: str | None = None) -> float:
+    @property
+    def active_adapter_label(self) -> str:
+        return self.runner.active_adapter_label
+
+    def load(self, adapter_key: str | None = None) -> float:
         with self._lock:
-            requested_settings = self._settings_for_request(model_id, model_subfolder)
-            if self._requires_new_runner(requested_settings):
-                logger.info(
-                    "Switching model target from %s subfolder=%s to %s subfolder=%s",
-                    self.runner.settings.model_id,
-                    self.runner.settings.model_subfolder,
-                    requested_settings.model_id,
-                    requested_settings.model_subfolder,
-                )
-                self._release_runner()
-                self.runner = self._create_runner(requested_settings)
-            return self.runner.load()
-
-    def _release_runner(self) -> None:
-        try:
-            import gc
-            import torch
-
-            self.runner.model = None
-            self.runner.tokenizer = None
-            gc.collect()
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            logger.exception("Failed to release previous model runner cleanly.")
-
-    def _settings_for_request(self, model_id: str | None, model_subfolder: str | None) -> Settings:
-        updates: dict[str, str | None] = {}
-        if model_id is not None:
-            updates["model_id"] = model_id
-        if model_subfolder is not None:
-            updates["model_subfolder"] = model_subfolder or None
-        return self.settings.model_copy(update=updates) if updates else self.settings
-
-    def _requires_new_runner(self, requested_settings: Settings) -> bool:
-        return (
-            self.runner.settings.model_id != requested_settings.model_id
-            or self.runner.settings.model_subfolder != requested_settings.model_subfolder
-        )
+            return self.runner.load(adapter_key)
 
     def generate(
         self,

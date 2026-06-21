@@ -27,8 +27,7 @@ type ConnectionState = "idle" | "checking" | "connected" | "failed";
 type MessageRole = "user" | "assistant";
 type CheckpointOption = {
   label: string;
-  modelId: string | null;
-  subfolder: string | null;
+  adapterKey: string;
 };
 
 type ChatMessage = {
@@ -48,22 +47,11 @@ type ChatSession = {
 
 const STORAGE_KEY = "chamaliya-chat-v2";
 const CHECKPOINT_OPTIONS: CheckpointOption[] = [
-  { label: "Configured/default model", modelId: null, subfolder: null },
-  {
-    label: "Epoch 01",
-    modelId: "arbib/darija-gemma-checkpoints",
-    subfolder: "epoch-checkpoints/epoch-01",
-  },
-  {
-    label: "Epoch 02",
-    modelId: "arbib/darija-gemma-checkpoints",
-    subfolder: "epoch-checkpoints/epoch-02",
-  },
-  {
-    label: "Epoch 03",
-    modelId: "arbib/darija-gemma-checkpoints",
-    subfolder: "epoch-checkpoints/epoch-03",
-  },
+  { label: "Base model", adapterKey: "base" },
+  { label: "Final adapter", adapterKey: "final" },
+  { label: "Epoch 01", adapterKey: "epoch-01" },
+  { label: "Epoch 02", adapterKey: "epoch-02" },
+  { label: "Epoch 03", adapterKey: "epoch-03" },
 ];
 const DEFAULT_SYSTEM_PROMPT = `أنت مساعد كيهضر بلهجة شمال المغرب / الشمال المغربي.
 جاوب مباشرة على سؤال المستخدم.
@@ -151,13 +139,17 @@ function App() {
   const [isSending, setIsSending] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
-  const [selectedCheckpoint, setSelectedCheckpoint] = useState(CHECKPOINT_OPTIONS[0].label);
+  const [selectedAdapterKey, setSelectedAdapterKey] = useState(CHECKPOINT_OPTIONS[1].adapterKey);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(true);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
+  const selectedAdapter = CHECKPOINT_OPTIONS.find((option) => option.adapterKey === selectedAdapterKey) ?? CHECKPOINT_OPTIONS[1];
+  const loadedAdapterKey = modelStatus?.active_adapter_key ?? null;
+  const isSelectedAdapterLoaded = Boolean(modelStatus?.loaded && loadedAdapterKey === selectedAdapter.adapterKey);
+  const canSendMessage = Boolean(messageDraft.trim() && !isSending && isSelectedAdapterLoaded);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
@@ -165,10 +157,13 @@ function App() {
 
   const statusLabel = useMemo(() => {
     if (connectionState === "checking") return "Checking";
+    if (connectionState === "connected" && modelStatus?.loaded && loadedAdapterKey !== selectedAdapter.adapterKey) {
+      return "Load required";
+    }
     if (connectionState === "connected") return modelStatus?.loaded ? "Model ready" : "Connected";
     if (connectionState === "failed") return "Failed";
     return "Not checked";
-  }, [connectionState, modelStatus?.loaded]);
+  }, [connectionState, loadedAdapterKey, modelStatus?.loaded, selectedAdapter.adapterKey]);
 
   function updateActiveChat(updater: (chat: ChatSession) => ChatSession) {
     setChats((current) => current.map((chat) => (chat.id === activeChat.id ? updater(chat) : chat)));
@@ -237,19 +232,10 @@ function App() {
   }
 
   async function handleLoadModel() {
-    const checkpoint = CHECKPOINT_OPTIONS.find((option) => option.label === selectedCheckpoint) ?? CHECKPOINT_OPTIONS[0];
     setIsLoadingModel(true);
     setError(null);
     try {
-      await loadModel(
-        backendUrl,
-        checkpoint.modelId
-          ? {
-              model_id: checkpoint.modelId,
-              model_subfolder: checkpoint.subfolder,
-            }
-          : undefined,
-      );
+      await loadModel(backendUrl, { adapter_key: selectedAdapter.adapterKey });
       const status = await getModelStatus(backendUrl);
       setModelStatus(status);
       setConnectionState("connected");
@@ -264,7 +250,7 @@ function App() {
   async function submitMessage(event: FormEvent) {
     event.preventDefault();
     const content = messageDraft.trim();
-    if (!content || isSending || !activeChat) return;
+    if (!content || isSending || !activeChat || !isSelectedAdapterLoaded) return;
 
     const userMessage = createMessage("user", content);
     const previousMessages = activeChat.messages;
@@ -413,7 +399,7 @@ function App() {
             {settingsOpen ? <X size={18} /> : <Menu size={18} />}
             Settings
           </button>
-          <div className={`statusPill ${connectionState}`}>
+          <div className={`statusPill ${connectionState} ${modelStatus?.loaded && !isSelectedAdapterLoaded ? "needsLoad" : ""}`}>
             {modelStatus?.loaded ? <CheckCircle2 size={16} /> : null}
             {statusLabel}
           </div>
@@ -468,7 +454,7 @@ function App() {
               <button
                 className={isSending ? "stopButton" : ""}
                 type={isSending ? "button" : "submit"}
-                disabled={!isSending && !messageDraft.trim()}
+                disabled={!isSending && !canSendMessage}
                 onClick={isSending ? stopGeneration : undefined}
                 aria-label={isSending ? "Stop generation" : "Send message"}
               >
@@ -485,10 +471,10 @@ function App() {
               </div>
 
               <label>
-                Model checkpoint
-                <select value={selectedCheckpoint} onChange={(event) => setSelectedCheckpoint(event.target.value)}>
+                Model target
+                <select value={selectedAdapterKey} onChange={(event) => setSelectedAdapterKey(event.target.value)}>
                   {CHECKPOINT_OPTIONS.map((option) => (
-                    <option key={option.label} value={option.label}>
+                    <option key={option.adapterKey} value={option.adapterKey}>
                       {option.label}
                     </option>
                   ))}
@@ -602,7 +588,13 @@ function App() {
               <div className="statusBox">
                 <strong>{health?.app_name ?? "Backend not checked"}</strong>
                 <span>{modelStatus?.message ?? "Run Check after setting the backend URL."}</span>
-                {modelStatus?.model_subfolder ? <span>{modelStatus.model_subfolder}</span> : null}
+                <span>Selected: {selectedAdapter.label}</span>
+                <span>Active: {modelStatus?.active_adapter_label ?? "None"}</span>
+                {modelStatus?.base_model_id ? <span>Base: {modelStatus.base_model_id}</span> : null}
+                {modelStatus?.loaded && !isSelectedAdapterLoaded ? (
+                  <span className="loadRequired">Selection changed. Click Load to activate.</span>
+                ) : null}
+                <span>Generation settings apply on the next message.</span>
               </div>
             </aside>
           ) : null}

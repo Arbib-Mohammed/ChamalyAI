@@ -22,7 +22,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     model_id: str = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
-    model_subfolder: str | None = None
+    base_model_id: str = "google/gemma-4-E2B-it"
+    final_adapter_id: str = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
+    epoch_adapter_repo_id: str = "arbib/darija-gemma-checkpoints"
     model_backend: str = "unsloth"
     hf_token_env: str = "HF_TOKEN2"
     max_seq_length: int = 1024

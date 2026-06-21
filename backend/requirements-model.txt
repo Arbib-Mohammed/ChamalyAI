@@ -3,6 +3,7 @@ torch
 transformers
 accelerate
 huggingface_hub
+peft
 pyngrok
 unsloth[kaggle-new]
 unsloth_zoo

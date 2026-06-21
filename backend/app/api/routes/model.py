@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 from app.core.config import SettingsDep
 from app.schemas.model import ModelLoadRequest, ModelLoadResponse, ModelStatusResponse
@@ -12,8 +12,9 @@ def model_status(settings: SettingsDep, model_manager: ModelManagerDep) -> Model
     loaded = model_manager.is_loaded
     return ModelStatusResponse(
         loaded=loaded,
-        model_id=model_manager.model_id,
-        model_subfolder=model_manager.model_subfolder,
+        base_model_id=model_manager.base_model_id,
+        active_adapter_key=model_manager.active_adapter_key,
+        active_adapter_label=model_manager.active_adapter_label,
         model_backend=settings.model_backend,
         device=settings.device,
         message="Model is loaded." if loaded else "Model is not loaded. Call POST /api/model/load in a GPU environment.",
@@ -26,14 +27,17 @@ def load_model(
     model_manager: ModelManagerDep,
     request: ModelLoadRequest | None = None,
 ) -> ModelLoadResponse:
-    load_seconds = model_manager.load(
-        model_id=request.model_id if request else None,
-        model_subfolder=request.model_subfolder if request else None,
-    )
+    try:
+        load_seconds = model_manager.load(
+            adapter_key=request.adapter_key if request else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return ModelLoadResponse(
         loaded=model_manager.is_loaded,
-        model_id=model_manager.model_id,
-        model_subfolder=model_manager.model_subfolder,
+        base_model_id=model_manager.base_model_id,
+        active_adapter_key=model_manager.active_adapter_key,
+        active_adapter_label=model_manager.active_adapter_label,
         message="Model loaded successfully.",
         load_seconds=round(load_seconds, 3),
     )

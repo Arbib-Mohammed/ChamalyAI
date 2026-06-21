@@ -2,14 +2,14 @@ from pydantic import BaseModel, Field
 
 
 class ModelLoadRequest(BaseModel):
-    model_id: str | None = Field(default=None, min_length=1)
-    model_subfolder: str | None = Field(default=None, min_length=1)
+    adapter_key: str | None = Field(default=None, min_length=1)
 
 
 class ModelStatusResponse(BaseModel):
     loaded: bool
-    model_id: str
-    model_subfolder: str | None = None
+    base_model_id: str
+    active_adapter_key: str
+    active_adapter_label: str
     model_backend: str
     device: str
     message: str
@@ -18,7 +18,8 @@ class ModelStatusResponse(BaseModel):
 
 class ModelLoadResponse(BaseModel):
     loaded: bool
-    model_id: str
-    model_subfolder: str | None = None
+    base_model_id: str
+    active_adapter_key: str
+    active_adapter_label: str
     message: str
     load_seconds: float | None = None

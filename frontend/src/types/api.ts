@@ -8,8 +8,9 @@ export type HealthResponse = {
 
 export type ModelStatusResponse = {
   loaded: boolean;
-  model_id: string;
-  model_subfolder: string | null;
+  base_model_id: string;
+  active_adapter_key: string;
+  active_adapter_label: string;
   model_backend: string;
   device: string;
   message: string;
@@ -18,15 +19,15 @@ export type ModelStatusResponse = {
 
 export type ModelLoadResponse = {
   loaded: boolean;
-  model_id: string;
-  model_subfolder: string | null;
+  base_model_id: string;
+  active_adapter_key: string;
+  active_adapter_label: string;
   message: string;
   load_seconds: number | null;
 };
 
 export type ModelLoadRequest = {
-  model_id?: string | null;
-  model_subfolder?: string | null;
+  adapter_key?: string | null;
 };
 
 export type ChatRole = "user" | "assistant" | "system";
