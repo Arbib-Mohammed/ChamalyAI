@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     host: str = "0.0.0.0"
     port: int = 8000
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
 
     model_id: str = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
     base_model_id: str = "google/gemma-4-E2B-it"
