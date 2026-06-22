@@ -1,3 +1,5 @@
+"use client";
+
 import {
   CheckCircle2,
   Loader2,
@@ -15,13 +17,13 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { cancelChatRequest, getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "./services/api";
+import { cancelChatRequest, getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "../services/api";
 import type {
   ChatMessagePayload,
   GenerationSettings,
   HealthResponse,
   ModelStatusResponse,
-} from "./types/api";
+} from "../types/api";
 
 type ConnectionState = "idle" | "checking" | "connected" | "failed";
 type MessageRole = "user" | "assistant";
@@ -113,6 +115,8 @@ function parseNumber(value: string, fallback: number): number {
 }
 
 function loadStoredChats(): ChatSession[] {
+  if (typeof window === "undefined") return [createChat()];
+
   const stored = localStorage.getItem(STORAGE_KEY);
   if (!stored) return [createChat()];
 
@@ -125,7 +129,7 @@ function loadStoredChats(): ChatSession[] {
 }
 
 function App() {
-  const defaultBackendUrl = import.meta.env.VITE_BACKEND_URL ?? "http://localhost:8000";
+  const defaultBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
   const [backendUrl, setBackendUrl] = useState(defaultBackendUrl);
   const [connectionState, setConnectionState] = useState<ConnectionState>("idle");
   const [health, setHealth] = useState<HealthResponse | null>(null);
