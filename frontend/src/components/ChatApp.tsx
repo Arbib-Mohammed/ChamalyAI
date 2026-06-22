@@ -139,6 +139,7 @@ function App() {
   const [activeChatId, setActiveChatId] = useState(() => chats[0]?.id ?? "");
   const [messageDraft, setMessageDraft] = useState("");
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
+  const [evaluationMode, setEvaluationMode] = useState(true);
   const [generation, setGeneration] = useState<GenerationSettings>(DEFAULT_GENERATION);
   const [isSending, setIsSending] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
@@ -272,7 +273,7 @@ function App() {
     setActiveRequestId(requestId);
     setError(null);
 
-    const history: ChatMessagePayload[] = previousMessages.map((message) => ({
+    const history: ChatMessagePayload[] = evaluationMode ? [] : previousMessages.map((message) => ({
       role: message.role,
       content: message.content,
     }));
@@ -282,7 +283,7 @@ function App() {
         request_id: requestId,
         message: content,
         history,
-        system_prompt: systemPrompt.trim() || null,
+        system_prompt: evaluationMode ? null : systemPrompt.trim() || null,
         generation,
       });
 
@@ -485,12 +486,22 @@ function App() {
                 </select>
               </label>
 
+              <label className="checkboxLabel">
+                <input
+                  type="checkbox"
+                  checked={evaluationMode}
+                  onChange={(event) => setEvaluationMode(event.target.checked)}
+                />
+                Evaluation mode
+              </label>
+
               <label>
                 System prompt
                 <textarea
                   className="systemPrompt"
                   value={systemPrompt}
                   onChange={(event) => setSystemPrompt(event.target.value)}
+                  disabled={evaluationMode}
                   rows={7}
                 />
               </label>
@@ -598,6 +609,12 @@ function App() {
                 {modelStatus?.loaded && !isSelectedAdapterLoaded ? (
                   <span className="loadRequired">Selection changed. Click Load to activate.</span>
                 ) : null}
+                <span>
+                  Mode:{" "}
+                  {evaluationMode
+                    ? "Evaluation, only the current prompt is sent."
+                    : "Chat, history and system prompt are sent."}
+                </span>
                 <span>Generation settings apply on the next message.</span>
               </div>
             </aside>
