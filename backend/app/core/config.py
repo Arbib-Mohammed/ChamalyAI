@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     device: str = "cuda"
     load_model_on_startup: bool = False
     request_timeout_seconds: int = Field(default=180, ge=1)
+    inference_controls_path: str | None = None
 
     default_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     default_top_p: float = Field(default=0.9, ge=0.0, le=1.0)

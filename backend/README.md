@@ -94,3 +94,19 @@ GET  <ngrok-url>/api/health
 POST <ngrok-url>/api/model/load
 POST <ngrok-url>/api/chat
 ```
+
+## Inference Controls
+
+Generation stopping, cleanup, repetition control, and dynamic token limits are configured in:
+
+```text
+backend/app/core/inference_controls.json
+```
+
+You can edit this file before starting the backend in Kaggle. To use another JSON file, set:
+
+```text
+INFERENCE_CONTROLS_PATH=/kaggle/working/my_inference_controls.json
+```
+
+The backend reloads the controls file on each chat request, so small stop-word or generation-control edits do not require a full model reload.

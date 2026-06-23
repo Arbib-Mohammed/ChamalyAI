@@ -1,0 +1,123 @@
+{
+  "generation": {
+    "temperature": 0.35,
+    "top_p": 0.85,
+    "top_k": 50,
+    "repetition_penalty": 1.18,
+    "no_repeat_ngram_size": 4,
+    "use_cache": true,
+    "dynamic_max_new_tokens": true,
+    "request_can_override_sampling": true,
+    "request_can_override_max_new_tokens": false
+  },
+  "dynamic_max_tokens": {
+    "long_keywords": [
+      "explique",
+      "comment",
+      "pourquoi",
+      "decris",
+      "developpe",
+      "liste",
+      "enumere",
+      "detaille",
+      "analyse",
+      "compare",
+      "resume",
+      "donne-moi",
+      "شرح",
+      "كيفاش",
+      "علاش",
+      "فسر",
+      "قارن",
+      "بسط",
+      "شني",
+      "كيف",
+      "explain",
+      "describe",
+      "how",
+      "why",
+      "list",
+      "compare",
+      "summarize",
+      "what is",
+      "what are",
+      "tell me"
+    ],
+    "short_keywords": [
+      "oui",
+      "non",
+      "quand",
+      "ou",
+      "qui",
+      "quel",
+      "quelle",
+      "combien",
+      "نعم",
+      "لا",
+      "فين",
+      "امتى",
+      "شكون",
+      "قدداش",
+      "yes",
+      "no",
+      "when",
+      "where",
+      "who",
+      "which",
+      "how many",
+      "how much"
+    ],
+    "very_short": 80,
+    "short": 120,
+    "medium": 220,
+    "long": 380
+  },
+  "stopping": {
+    "hard_stop_token_strings": [
+      "<turn|>",
+      "<|turn>",
+      "<eos>",
+      "<end_of_turn>"
+    ],
+    "soft_stop_token_strings": [
+      "shift_to_english",
+      "shift"
+    ],
+    "soft_stop_min_new_tokens": 15,
+    "use_hard_stop_ids_as_eos": true
+  },
+  "repetition_stop": {
+    "enabled": true,
+    "ngram_size": 4,
+    "window": 70,
+    "min_repeated_ngrams": 2
+  },
+  "cleanup": {
+    "cut_strings": [
+      "<turn|>",
+      "<|turn>",
+      "<end_of_turn>",
+      "\nModel\n",
+      "\nmodel\n",
+      "Model\n",
+      "model\n",
+      "shift_to_english",
+      "User:",
+      "Human:",
+      "Assistant:",
+      "\nالمستخدم:",
+      "\nالمساعد:"
+    ],
+    "cut_regex": [
+      "\\n\\|[\\s\\-|:]+",
+      "\\n\\d+\\.\\s+\\d+\\.\\s+",
+      "\\n\\s*\\|\\s*$"
+    ],
+    "trim_to_sentence_end": true,
+    "sentence_end_chars": ".!؟،\n"
+  },
+  "tokenization": {
+    "call_with_media_placeholders": true,
+    "truncation": true
+  }
+}
