@@ -1,215 +1,89 @@
-# Chamaliya Chat Web App
+# ChamalyAI
 
-Ce projet va transformer le modele Hugging Face Chamaliya en application web independante, avec un backend FastAPI et un frontend professionnel de type ChatGPT. Le backend pourra tourner sur Kaggle, Colab, une machine locale GPU, ou un serveur cloud. Le frontend restera separe du backend et communiquera avec lui via une URL configurable, par exemple une URL ngrok quand le backend tourne dans Kaggle.
+Application web pour tester et utiliser des adapters LoRA Darija/Nord Marocain autour de Gemma 4, avec backend FastAPI deployable sur Kaggle/Colab/serveur GPU et frontend Next.js type ChatGPT.
 
-Le notebook de reference est:
+## Etat Actuel
 
-`chamaliya_unsloth_eval_50_requests_complete (1).ipynb`
+- Backend: FastAPI
+- Frontend: Next.js App Router
+- Inference: Unsloth + PEFT
+- Base model par defaut: `google/gemma-4-E2B-it`
+- Adapter final par defaut: `ChamalyAI/gemma4-E2B-darija-north-unsloth`
+- Checkpoints epoch par defaut: `arbib/darija-gemma-checkpoints`
+- Mode test notebook: disponible par defaut dans l'interface avec `Evaluation mode`
+- Controle inference: fichier JSON editable dans `backend/app/core/inference_controls.json`
 
-Informations extraites du notebook:
+## Fonctionnalites
 
-- Modele actuel: `ChamalyAI/gemma4-E2B-darija-north-unsloth`
-- Chargement: `unsloth.FastModel.from_pretrained`
-- Mode inference: `FastModel.for_inference(model)`
-- Longueur contexte: `MAX_SEQ_LENGTH = 1024`
-- Quantization: `LOAD_IN_4BIT = True`
-- Token Hugging Face: variable/secret `HF_TOKEN2`
-- Environnement teste: GPU Tesla T4, environ 7.69 GB VRAM utilisee apres chargement
-- Tokenizer: application du `chat_template` quand disponible, avec fallback manuel
-- Conversation: system prompt + historique user/assistant + dernier message utilisateur
+- Chat multi-conversations avec persistance `localStorage`
+- URL backend configurable dans l'interface
+- Chargement modele/adapters depuis l'interface
+- Comparaison:
+  - Base model
+  - Final adapter
+  - Epoch 01
+  - Epoch 02
+  - Epoch 03
+- UI claire entre modele selectionne et modele actif:
+  - `Selected`
+  - `Active`
+  - avertissement `Load required`
+- Mode evaluation notebook:
+  - historique non envoye
+  - system prompt non envoye
+  - seul le prompt courant est envoye au backend
+- Mode chat:
+  - historique envoye
+  - system prompt envoye
+- Controle configurable:
+  - stop tokens
+  - soft stop tokens
+  - nettoyage texte
+  - anti-repetition
+  - max tokens dynamique
+  - sampling
 
-## Objectif
-
-Construire une application conversationnelle autour du modele Chamaliya. La premiere version doit seulement couvrir le chat avec le modele, mais l'architecture doit rester propre pour evoluer plus tard vers un systeme RAG sans reecrire tout le projet.
-
-Les priorites sont:
-
-- Code complet, clair et debuggable, sans TODO volontaire ni donnees fake.
-- Configuration centralisee pour changer facilement le modele, les tokens, les limites de generation, les URLs et les options de chargement.
-- Separation stricte backend/frontend pour faciliter le deploiement.
-- Architecture simple, maintenable, appliquee avec les principes SOLID et DRY.
-- Messages de logs pratiques pour comprendre les erreurs de chargement modele, generation, CORS, ngrok, GPU, memoire et configuration.
-
-## Fonctionnalites Cibles
-
-### Backend FastAPI
-
-Le backend expose une API HTTP pour charger le modele et generer des reponses.
-
-Fonctionnalites prevues:
-
-- Endpoint de sante: verifier que le serveur tourne.
-- Endpoint modele: verifier si le modele est charge, quel `model_id` est utilise, GPU disponible, memoire, backend d'inference.
-- Endpoint chat: envoyer un message, un historique, un system prompt et des parametres de generation.
-- Gestion du contexte: le backend doit recevoir l'historique du chat pour que le modele garde la memoire dans une meme conversation.
-- Configuration par fichier `.env` et module de config unique.
-- CORS configurable pour autoriser le frontend local ou deploye.
-- Support ngrok: le backend peut tourner sur Kaggle et exposer une URL publique temporaire.
-- Gestion d'erreurs lisible: modele non charge, token manquant, GPU absent, OOM CUDA, requete invalide, timeout.
-
-Parametres de generation a supporter:
-
-- `temperature`
-- `top_p`
-- `top_k`
-- `max_new_tokens`
-- `min_new_tokens`
-- `repetition_penalty`
-- `do_sample`
-- `system_prompt`
-
-### Frontend
-
-Le frontend doit ressembler a une interface ChatGPT professionnelle, sobre et utilisable.
-
-Fonctionnalites prevues:
-
-- Sidebar avec liste des chats.
-- Bouton nouveau chat.
-- Menu `...` sur chaque chat il  soit non lisible c'est  poit seul que je fait le pointeur comme dnas chatgpt.
-- Actions du menu: renommer le chat, supprimer le chat.
-- Zone principale de conversation.
-- Messages utilisateur et assistant bien separes.
-- Formulaire d'envoi avec etat loading pendant la generation.
-- Reglages de generation dans un panneau propre.
-- Reglage du system prompt.
-- Champ configurable pour l'URL backend, utile pour changer entre local, Kaggle/ngrok ou cloud.
-- Memoire par chat cote frontend: l'historique complet est garde et envoye au backend avec chaque nouveau message.
-- Persistance locale des chats avec `localStorage` au debut, extensible plus tard vers une base de donnees (possible d'ajouter une base donner apres pens a ca).
-
-### Evolution RAG Plus Tard
-
-Le RAG ne sera pas developpe maintenant. L'architecture doit seulement prevoir son ajout futur.
-
-Preparation prevue:
-
-- Isoler le service de generation du modele.
-- Definir des schemas API propres pour les messages.
-- Laisser une place logique pour ajouter plus tard un service de retrieval.
-- Eviter de melanger logique UI, logique chat, configuration modele et stockage.
-
-## Architecture Proposee
-
-Structure cible:
+## Structure
 
 ```text
-app/
-  backend/
-    app/
-      api/
-        routes/
-          health.py
-          model.py
-          chat.py
-      core/
-        config.py
-        logging.py
-      schemas/
-        chat.py
-        model.py
-      services/
-        model_loader.py
-        generation_service.py
-        prompt_builder.py
-      main.py
-    requirements.txt
-    .env.example
-    kaggle_start.py
-    README.md
-  frontend/
-    src/
-      components/
-      hooks/
-      services/
-      stores/
-      types/
-      App.tsx
-    package.json
-    .env.example
-  docker/
-    Dockerfile.backend
-    docker-compose.yml
-  README.md
+backend/
+  app/
+    api/routes/
+      chat.py
+      health.py
+      model.py
+    core/
+      config.py
+      inference_controls.json
+      inference_controls.py
+      logging.py
+    schemas/
+    services/
+      generation_service.py
+      model_loader.py
+      prompt_builder.py
+    main.py
+  kaggle_start.py
+  requirements.txt
+  requirements-model.txt
+
+frontend/
+  app/
+    layout.tsx
+    page.tsx
+  src/
+    components/ChatApp.tsx
+    services/api.ts
+    styles.css
+    types/api.ts
+  package.json
+
+docker/
+scripts/
+context_AI.md
 ```
 
-Cette structure permet de remplacer le modele plus tard sans modifier toute l'application. Par exemple, passer de `gemma4-E2B` vers `gemma4-E4B`, `gemma3`, ou `qwen` devra surtout changer la configuration et, si necessaire, une classe d'adaptateur d'inference.
-
-## Configuration Centrale
-
-Toutes les valeurs importantes doivent etre dans `.env` ou dans un fichier de configuration unique.
-
-Exemples:
-
-```env
-MODEL_ID=ChamalyAI/gemma4-E2B-darija-north-unsloth
-MODEL_BACKEND=unsloth
-HF_TOKEN_ENV=HF_TOKEN2
-MAX_SEQ_LENGTH=1024
-LOAD_IN_4BIT=true
-DEVICE=cuda
-DEFAULT_TEMPERATURE=0.7
-DEFAULT_TOP_P=0.9
-DEFAULT_TOP_K=50
-DEFAULT_MAX_NEW_TOKENS=256
-DEFAULT_MIN_NEW_TOKENS=1
-DEFAULT_REPETITION_PENALTY=1.05
-CORS_ORIGINS=http://localhost:5173
-LOG_LEVEL=INFO
-```
-
-Le frontend aura aussi sa configuration:
-
-```env
-VITE_BACKEND_URL=http://localhost:8000
-```
-
-Quand le backend tourne sur Kaggle avec ngrok:
-
-```env
-VITE_BACKEND_URL=https://xxxx-xx-xx-xx-xx.ngrok-free.app
-```
-
-## Docker: Oui Ou Non?
-
-Docker est utile, mais pas obligatoire pour la premiere validation.
-
-Decision proposee:
-
-- V0 et V1: developper sans Docker d'abord, pour reduire la complexite et verifier rapidement que FastAPI charge le modele sur l'environnement GPU disponible.
-- Ajouter Docker ensuite comme option de deploiement reproductible.
-- Docker sera surtout utile pour le frontend, les tests locaux, et un backend CPU/GPU sur serveur controle.
-- Kaggle n'est pas un environnement Docker classique pour lancer notre propre container, donc le workflow Kaggle utilisera plutot un script Python/Notebook de demarrage backend + ngrok.
-
-Conclusion: oui, on prepare Docker dans le projet, mais on ne bloque pas V0/V1 dessus. La priorite est d'abord: environnement installe, backend lance, modele charge, endpoint chat verifie.
-
-## Plan De Realisation
-
-### V0 - Base Projet Et Connexion
-
-Objectif: installer l'environnement proprement et verifier que les blocs communiquent.
-
-Statut: implemente sur la branche `chamaliya-chat-v0`.
-
-Travail realise:
-
-- Creer la structure du projet backend/frontend.
-- Ajouter `.env.example` backend et frontend.
-- Ajouter `requirements.txt` backend avec FastAPI, Uvicorn, Pydantic, torch/transformers/unsloth selon l'environnement.
-- Ajouter une app FastAPI minimale avec `/health`.
-- Ajouter configuration centralisee.
-- Ajouter CORS configurable.
-- Ajouter un frontend minimal qui peut appeler `/health`.
-- Documenter comment lancer localement.
-- Documenter ce que l'utilisateur doit faire manuellement si necessaire: token Hugging Face, lancement Kaggle, creation URL ngrok.
-
-Critere de validation:
-
-- Backend lance.
-- Frontend lance.
-- Frontend affiche que le backend est joignable.
-- Pas encore besoin de charger le modele.
-
-Commandes backend V0:
+## Lancement Local Backend
 
 ```powershell
 cd backend
@@ -220,7 +94,17 @@ Copy-Item .env.example .env
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Commandes frontend V0:
+Endpoints principaux:
+
+```text
+GET  http://localhost:8000/api/health
+GET  http://localhost:8000/api/model/status
+POST http://localhost:8000/api/model/load
+POST http://localhost:8000/api/chat
+POST http://localhost:8000/api/chat/cancel/{request_id}
+```
+
+## Lancement Local Frontend
 
 ```powershell
 cd frontend
@@ -229,152 +113,124 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Ouvrir ensuite:
+Ouvrir:
 
 ```text
-http://localhost:5173
+http://localhost:3000
 ```
 
-Endpoints V0:
+Config frontend:
 
-```text
-GET http://localhost:8000/
-GET http://localhost:8000/api/health
-GET http://localhost:8000/api/model/status
+```env
+NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
 ```
 
-### V1 - Backend Modele Et Tests API
+## Lancement Kaggle
 
-Objectif: verifier que le modele se charge et repond correctement via API.
+Installer les dependances modele:
 
-Statut: implemente sur la branche `chamaliya-chat-v1`.
-
-Travail realise:
-
-- Implementer `ModelLoader` pour Unsloth.
-- Charger `ChamalyAI/gemma4-E2B-darija-north-unsloth` avec la configuration du notebook.
-- Implementer `PromptBuilder` avec system prompt + historique + `apply_chat_template`.
-- Implementer `GenerationService`.
-- Ajouter schemas Pydantic pour requetes/reponses chat.
-- Ajouter endpoint `POST /api/chat`.
-- Ajouter endpoint `GET /api/model/status`.
-- Ajouter logs utiles pour chargement modele, GPU, VRAM, temps de generation.
-- Ajouter script de lancement Kaggle avec ngrok.
-- Ajouter exemples de test Postman/cURL.
-
-Critere de validation:
-
-- Le modele est charge dans Kaggle ou autre machine GPU.
-- `GET /api/model/status` confirme le modele charge.
-- `POST /api/chat` repond avec une vraie generation.
-- Un historique envoye dans la requete influence la reponse.
-
-Endpoints V1:
-
-```text
-GET  http://localhost:8000/api/model/status
-POST http://localhost:8000/api/model/load
-POST http://localhost:8000/api/chat
-POST http://localhost:8000/api/chat/cancel/{request_id}
+```bash
+pip install -r backend/requirements-model.txt
 ```
 
-Exemple request body pour `POST /api/chat`:
+Cellule de configuration recommandee:
 
-```json
-{
-  "message": "شنو هو fine-tuning؟",
-  "request_id": "req-example-1",
-  "history": [],
-  "system_prompt": null,
-  "generation": {
-    "temperature": 0.7,
-    "top_p": 0.9,
-    "top_k": 50,
-    "max_new_tokens": 128,
-    "min_new_tokens": 1,
-    "repetition_penalty": 1.05,
-    "do_sample": true
-  }
-}
+```python
+import os
+from kaggle_secrets import UserSecretsClient
+
+user_secrets = UserSecretsClient()
+
+os.environ["HF_TOKEN2"] = user_secrets.get_secret("HF_TOKEN2")
+os.environ["NGROK_AUTHTOKEN"] = user_secrets.get_secret("NGROK_AUTHTOKEN")
+
+os.environ["BASE_MODEL_ID"] = "google/gemma-4-E2B-it"
+os.environ["FINAL_ADAPTER_ID"] = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
+os.environ["EPOCH_ADAPTER_REPO_ID"] = "arbib/darija-gemma-checkpoints"
+
+os.environ["CORS_ORIGINS"] = ",".join([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://169.254.70.79:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://169.254.70.79:5173",
+])
+
+os.environ["HF_HUB_DISABLE_XET"] = "1"
 ```
 
-### V2 - Frontend ChatGPT-Like
+Demarrer:
 
-Objectif: construire l'interface finale de conversation.
-
-Statut: implemente sur la branche `chamaliya-chat-v1`.
-
-Travail realise:
-
-- Construire layout type ChatGPT: sidebar + conversation + input.
-- Ajouter creation de chat.
-- Ajouter suppression et renommage via menu `...`.
-- Ajouter persistance locale des conversations.
-- Ajouter panneau reglages: temperature, top_p, top_k, max/min tokens, repetition penalty, system prompt.
-- Ajouter configuration de l'URL backend dans l'interface ou via `.env`.
-- Envoyer l'historique complet du chat courant au backend.
-- Afficher erreurs de facon claire: backend offline, ngrok invalide, modele non charge, timeout.
-- Ajouter etats loading/disabled pendant generation.
-
-Critere de validation:
-
-- L'utilisateur peut creer plusieurs chats.
-- Chaque chat garde son contexte.
-- Le modele peut repondre a une information donnee plus tot dans la meme conversation, si elle reste dans la limite du contexte.
-- Le frontend peut basculer entre backend local et backend Kaggle/ngrok.
-
-Commandes V2:
-
-```powershell
-cd "C:\desctop folder\ENIAD\SATAGE_PFE\chamaliya-chat-app\frontend"
-npm run dev
+```bash
+cd backend
+python kaggle_start.py
 ```
 
-Dans l'interface, mets l'URL backend de base:
-
-```text
-http://127.0.0.1:8000
-```
-
-ou l'URL ngrok Kaggle:
+Dans l'interface, utiliser seulement l'URL de base ngrok:
 
 ```text
 https://xxxx.ngrok-free.app
 ```
 
-Ne mets pas `/api/health` dans le champ URL backend. Le frontend ajoute lui-meme les routes API.
+Ne pas ajouter `/api/health` dans le champ URL backend.
 
-## Workflow Kaggle + ngrok
+## Tester E2B Et E4B Sans Surcharger La VRAM
 
-Le cas cible est:
+Ne pas charger E2B et E4B en meme temps. Utiliser une session backend par famille de modele.
 
-1. Lancer le backend FastAPI dans Kaggle avec GPU.
-2. Charger le modele Hugging Face avec `HF_TOKEN2`.
-3. Lancer ngrok pour exposer le port FastAPI.
-4. Copier l'URL ngrok dans le frontend.
-5. Utiliser l'interface web depuis la machine locale.
+E2B:
 
-Points importants:
+```python
+os.environ["BASE_MODEL_ID"] = "google/gemma-4-E2B-it"
+os.environ["FINAL_ADAPTER_ID"] = "ChamalyAI/gemma4-E2B-darija-north-unsloth"
+os.environ["EPOCH_ADAPTER_REPO_ID"] = "arbib/darija-gemma-checkpoints"
+```
 
-- L'URL ngrok change souvent en version gratuite.
-- Le frontend doit permettre de changer facilement l'URL backend.
-- CORS doit autoriser l'origine du frontend.
-- Les logs backend doivent afficher clairement l'URL publique et les endpoints utiles.
+E4B:
 
-## Contraintes Techniques
+```python
+os.environ["BASE_MODEL_ID"] = "google/gemma-4-E4B-it"
+os.environ["FINAL_ADAPTER_ID"] = "TON_REPO_ADAPTER_FINAL_E4B"
+os.environ["EPOCH_ADAPTER_REPO_ID"] = "TON_REPO_CHECKPOINTS_E4B"
+```
 
-- Ne pas hardcoder le `model_id` dans plusieurs fichiers.
-- Ne pas dupliquer la logique de prompt.
-- Ne pas melanger chargement modele et routes API.
-- Ne pas stocker les tokens dans le code.
-- Ne pas ajouter de fausses reponses pour simuler le modele dans la version finale.
-- Ajouter des messages d'erreur pratiques pour deboguer rapidement.
-- Garder le code extensible pour ajouter RAG plus tard.
+Changer E2B/E4B implique de redemarrer le backend Kaggle.
 
-## Prompt De Travail Resume
+## Controle Inference
 
-Construire une application web independante pour discuter avec le modele Hugging Face Chamaliya. Le modele actuel vient du notebook `chamaliya_unsloth_eval_50_requests_complete (1).ipynb` et utilise `ChamalyAI/gemma4-E2B-darija-north-unsloth` avec Unsloth. L'application doit etre composee d'un backend FastAPI deployable localement, sur Kaggle, ou dans le cloud, et d'un frontend separe type ChatGPT. Le backend doit exposer des endpoints de sante, statut modele et chat. Le frontend doit permettre de creer, renommer et supprimer des chats, garder l'historique par conversation, modifier le system prompt et les parametres de generation, puis envoyer le contexte au backend. La configuration doit etre centralisee pour changer plus tard de modele vers Gemma 4 E4B, Gemma 3 ou Qwen sans chercher dans tout le code. Le projet doit etre propre, SOLID, DRY, debuggable, sans TODO ni donnees fake. Le RAG est une evolution future a prendre en compte dans l'architecture, sans l'implementer maintenant.
+Le fichier principal est:
 
-## Prochaine Etape
+```text
+backend/app/core/inference_controls.json
+```
 
-Apres validation de ce plan, commencer par V0: structure projet, configuration, backend `/health`, frontend minimal connecte au backend, et documentation de lancement.
+Il permet de changer sans toucher au code:
+
+- `temperature`
+- `top_p`
+- `repetition_penalty`
+- `no_repeat_ngram_size`
+- `hard_stop_token_strings`
+- `soft_stop_token_strings`
+- `cut_strings`
+- `cut_regex`
+- estimation dynamique de `max_new_tokens`
+
+Le backend relit ce fichier a chaque requete chat. Pour utiliser un autre fichier:
+
+```env
+INFERENCE_CONTROLS_PATH=/kaggle/working/my_inference_controls.json
+```
+
+## GitHub
+
+Remote attendu:
+
+```text
+https://github.com/Arbib-Mohammed/ChamalyAI.git
+```
+
+## Contexte IA Et RAG
+
+Le fichier [context_AI.md](context_AI.md) contient le contexte technique complet du projet et la proposition d'integration RAG avec ChromaDB sans conflit avec l'architecture actuelle.
