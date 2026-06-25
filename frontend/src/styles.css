@@ -137,6 +137,31 @@ button {
   white-space: nowrap;
 }
 
+.ragChatListItem {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ragTitleButton {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.ragTitleButton span,
+.ragTitleButton small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ragTitleButton small {
+  color: #79808a;
+  font-size: 12px;
+}
+
 .iconButton {
   display: inline-grid;
   width: 32px;

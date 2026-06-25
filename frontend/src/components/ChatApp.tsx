@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 
-import RagApp from "./RagApp";
+import RagApp, { createRagChat, type RagChatSession } from "./RagApp";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { cancelChatRequest, getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "../services/api";
@@ -52,6 +52,7 @@ type ChatSession = {
 };
 
 const STORAGE_KEY = "chamaliya-chat-v2";
+const RAG_STORAGE_KEY = "chamaliya-rag-chats-v1";
 const CHECKPOINT_OPTIONS: CheckpointOption[] = [
   { label: "Base model", adapterKey: "base" },
   { label: "Final adapter", adapterKey: "final" },
@@ -132,6 +133,20 @@ function loadStoredChats(): ChatSession[] {
   }
 }
 
+function loadStoredRagChats(): RagChatSession[] {
+  if (typeof window === "undefined") return [createRagChat()];
+
+  const stored = localStorage.getItem(RAG_STORAGE_KEY);
+  if (!stored) return [createRagChat()];
+
+  try {
+    const parsed = JSON.parse(stored) as RagChatSession[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [createRagChat()];
+  } catch {
+    return [createRagChat()];
+  }
+}
+
 type ActivePage = "chat" | "rag";
 
 function App() {
@@ -143,6 +158,8 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [chats, setChats] = useState<ChatSession[]>(loadStoredChats);
   const [activeChatId, setActiveChatId] = useState(() => chats[0]?.id ?? "");
+  const [ragChats, setRagChats] = useState<RagChatSession[]>(loadStoredRagChats);
+  const [activeRagChatId, setActiveRagChatId] = useState(() => ragChats[0]?.id ?? "");
   const [messageDraft, setMessageDraft] = useState("");
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [evaluationMode, setEvaluationMode] = useState(true);
@@ -158,6 +175,7 @@ function App() {
   const [activePage, setActivePage] = useState<ActivePage>("chat");
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
+  const activeRagChat = ragChats.find((chat) => chat.id === activeRagChatId) ?? ragChats[0];
   const selectedAdapter = CHECKPOINT_OPTIONS.find((option) => option.adapterKey === selectedAdapterKey) ?? CHECKPOINT_OPTIONS[1];
   const loadedAdapterKey = modelStatus?.active_adapter_key ?? null;
   const isSelectedAdapterLoaded = Boolean(modelStatus?.loaded && loadedAdapterKey === selectedAdapter.adapterKey);
@@ -166,6 +184,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
   }, [chats]);
+
+  useEffect(() => {
+    localStorage.setItem(RAG_STORAGE_KEY, JSON.stringify(ragChats));
+  }, [ragChats]);
 
   const statusLabel = useMemo(() => {
     if (connectionState === "checking") return "Checking";
@@ -186,6 +208,17 @@ function App() {
     setChats((current) => [chat, ...current]);
     setActiveChatId(chat.id);
     setOpenMenuId(null);
+  }
+
+  function updateActiveRagChat(updater: (chat: RagChatSession) => RagChatSession) {
+    if (!activeRagChat) return;
+    setRagChats((current) => current.map((chat) => (chat.id === activeRagChat.id ? updater(chat) : chat)));
+  }
+
+  function createNewRagChat() {
+    const chat = createRagChat();
+    setRagChats((current) => [chat, ...current]);
+    setActiveRagChatId(chat.id);
   }
 
   function deleteChat(chatId: string) {
@@ -414,10 +447,35 @@ function App() {
             </div>
           </div>
         ) : null}
+
+        {activePage === "rag" ? (
+          <div className="sidebarHistory">
+            <button className="newChatButton" type="button" onClick={createNewRagChat}>
+              <MessageSquarePlus size={18} />
+              New RAG chat
+            </button>
+
+            <div className="chatList">
+              {ragChats.map((chat) => (
+                <div className={`chatListItem ragChatListItem ${chat.id === activeRagChat?.id ? "active" : ""}`} key={chat.id}>
+                  <button className="chatTitleButton ragTitleButton" type="button" onClick={() => setActiveRagChatId(chat.id)}>
+                    <span>{chat.title}</span>
+                    <small>{chat.messages.length} messages</small>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </aside>
 
       {activePage === "rag" ? (
-        <RagApp backendUrl={backendUrl} onBackendUrlChange={setBackendUrl} />
+        <RagApp
+          backendUrl={backendUrl}
+          onBackendUrlChange={setBackendUrl}
+          activeRagChat={activeRagChat}
+          onUpdateActiveRagChat={updateActiveRagChat}
+        />
       ) : (
       <section className="workspace">
         <header className="topbar">
