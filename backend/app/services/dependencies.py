@@ -37,6 +37,7 @@ def get_rag_retriever() -> RagRetriever:
     return RagRetriever(
         embedding_model_id=settings.rag_embedding_model,
         collection_name=settings.rag_collection_name,
+        hf_token_env=settings.hf_token_env,
     )
 
 

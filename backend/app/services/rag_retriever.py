@@ -10,6 +10,7 @@ must be installed from requirements-model.txt.
 
 import json
 import logging
+import os
 import time
 from typing import Any
 
@@ -19,9 +20,10 @@ logger = logging.getLogger(__name__)
 class RagRetriever:
     """Encapsulates the ChromaDB collection and the embedding model."""
 
-    def __init__(self, embedding_model_id: str, collection_name: str) -> None:
+    def __init__(self, embedding_model_id: str, collection_name: str, hf_token_env: str = "HF_TOKEN2") -> None:
         self.embedding_model_id = embedding_model_id
         self.collection_name = collection_name
+        self.hf_token_env = hf_token_env
 
         self._embedding_model: Any | None = None
         self._collection: Any | None = None
@@ -160,6 +162,7 @@ class RagRetriever:
             return
 
         try:
+            from huggingface_hub import login
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:
             raise RuntimeError(
@@ -168,7 +171,16 @@ class RagRetriever:
             ) from exc
 
         logger.info("Loading embedding model: %s", self.embedding_model_id)
-        self._embedding_model = SentenceTransformer(self.embedding_model_id)
+        hf_token = os.environ.get(self.hf_token_env)
+        if hf_token:
+            login(token=hf_token)
+            logger.info("Hugging Face login succeeded before loading embedding model.")
+
+        try:
+            self._embedding_model = SentenceTransformer(self.embedding_model_id, token=hf_token)
+        except TypeError:
+            self._embedding_model = SentenceTransformer(self.embedding_model_id)
+
         logger.info(
             "Embedding model loaded. dim=%d",
             self._embedding_model.get_sentence_embedding_dimension(),

@@ -86,7 +86,7 @@ class RagModelRunner:
         )
 
         try:
-            from huggingface_hub import login
+            from huggingface_hub import login, snapshot_download
             from unsloth import FastModel
         except ImportError as exc:
             raise RuntimeError(
@@ -112,7 +112,16 @@ class RagModelRunner:
         )
         logger.info("RAG base model loaded. Loading RAFT adapter…")
 
-        model.load_adapter(self.settings.rag_adapter_id, token=hf_token)
+        adapter_source = self.settings.rag_adapter_id
+        if hf_token and not os.path.exists(adapter_source):
+            adapter_source = snapshot_download(
+                repo_id=self.settings.rag_adapter_id,
+                repo_type="model",
+                token=hf_token,
+            )
+            logger.info("RAFT adapter downloaded to %s", adapter_source)
+
+        model.load_adapter(adapter_source)
         logger.info("RAFT adapter loaded.")
 
         FastModel.for_inference(model)
