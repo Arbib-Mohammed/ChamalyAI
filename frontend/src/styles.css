@@ -644,6 +644,75 @@ textarea:disabled {
   gap: 20px;
 }
 
+.ragSessionLayout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ragSessionSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  border-right: 1px solid #dedfe3;
+  padding-right: 14px;
+}
+
+.ragSessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ragSessionItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #4f5661;
+  padding: 10px;
+  text-align: left;
+}
+
+.ragSessionItem:hover {
+  background: #f7f8fa;
+}
+
+.ragSessionItem.active {
+  border-color: #7dd3b8;
+  background: #eef4f3;
+  color: #0f6b53;
+}
+
+.ragSessionItem strong {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ragSessionItem span {
+  color: #79808a;
+  font-size: 12px;
+}
+
+.ragSessionMain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 /* ── Query input ── */
 
 .ragQueryBox {
@@ -723,7 +792,27 @@ textarea:disabled {
 .ragResults {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+}
+
+.ragTurn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ragQuestionText {
+  align-self: flex-end;
+  max-width: min(760px, 92%);
+  margin: 0;
+  border: 1px solid #dedfe3;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #202124;
+  padding: 11px 14px;
+  line-height: 1.65;
+  text-align: right;
+  white-space: pre-wrap;
 }
 
 .ragAnswerBlock {
@@ -923,4 +1012,21 @@ textarea:disabled {
   max-width: 480px;
   font-size: 14px;
   line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .ragSessionLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .ragSessionSidebar {
+    border-right: 0;
+    border-bottom: 1px solid #dedfe3;
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
+
+  .ragSessionList {
+    max-height: 180px;
+  }
 }

@@ -16,6 +16,13 @@ SECRET_NAME = os.environ.get("MODAL_SECRET_NAME", "chamalyai-hf")
 RAG_DATA_ERROR: str | None = None
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, str(default)))
+    except ValueError:
+        return default
+
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git")
@@ -116,6 +123,9 @@ def _modal_config_status() -> dict[str, Any]:
 @app.function(
     gpu=GPU_TYPE,
     timeout=60 * 60,
+    min_containers=_env_int("MODAL_MIN_CONTAINERS", 1),
+    max_containers=_env_int("MODAL_MAX_CONTAINERS", 1),
+    scaledown_window=_env_int("MODAL_SCALEDOWN_WINDOW", 60 * 60),
     secrets=[modal.Secret.from_name(SECRET_NAME)],
     volumes={CACHE_REMOTE_PATH: cache_volume},
 )
