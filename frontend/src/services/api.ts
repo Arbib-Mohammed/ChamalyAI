@@ -6,6 +6,11 @@ import type {
   ModelLoadRequest,
   ModelLoadResponse,
   ModelStatusResponse,
+  RagIndexResponse,
+  RagLoadResponse,
+  RagQueryRequest,
+  RagQueryResponse,
+  RagStatusResponse,
 } from "../types/api";
 
 function normalizeBackendUrl(url: string): string {
@@ -74,4 +79,22 @@ export function cancelChatRequest(backendUrl: string, requestId: string): Promis
   return postJson<CancelChatResponse, undefined>(
     `${normalizeBackendUrl(backendUrl)}/api/chat/cancel/${encodeURIComponent(requestId)}`,
   );
+}
+
+// ── RAG API ──────────────────────────────────────────────────────────────────
+
+export function getRagStatus(backendUrl: string): Promise<RagStatusResponse> {
+  return getJson<RagStatusResponse>(`${normalizeBackendUrl(backendUrl)}/api/rag/status`);
+}
+
+export function loadRagModel(backendUrl: string): Promise<RagLoadResponse> {
+  return postJson<RagLoadResponse, undefined>(`${normalizeBackendUrl(backendUrl)}/api/rag/load`);
+}
+
+export function indexRagDocuments(backendUrl: string): Promise<RagIndexResponse> {
+  return postJson<RagIndexResponse, undefined>(`${normalizeBackendUrl(backendUrl)}/api/rag/index`);
+}
+
+export function queryRag(backendUrl: string, request: RagQueryRequest): Promise<RagQueryResponse> {
+  return postJson<RagQueryResponse, RagQueryRequest>(`${normalizeBackendUrl(backendUrl)}/api/rag/query`, request);
 }

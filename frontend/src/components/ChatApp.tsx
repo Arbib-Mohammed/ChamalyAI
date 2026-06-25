@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  BookOpen,
   CheckCircle2,
   Loader2,
   Menu,
+  MessageSquare,
   MessageSquarePlus,
   MoreHorizontal,
   Pencil,
@@ -15,6 +17,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+
+import RagApp from "./RagApp";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { cancelChatRequest, getBackendHealth, getModelStatus, loadModel, sendChatMessage } from "../services/api";
@@ -128,6 +132,8 @@ function loadStoredChats(): ChatSession[] {
   }
 }
 
+type ActivePage = "chat" | "rag";
+
 function App() {
   const defaultBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
   const [backendUrl, setBackendUrl] = useState(defaultBackendUrl);
@@ -149,6 +155,7 @@ function App() {
   const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(true);
+  const [activePage, setActivePage] = useState<ActivePage>("chat");
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
   const selectedAdapter = CHECKPOINT_OPTIONS.find((option) => option.adapterKey === selectedAdapterKey) ?? CHECKPOINT_OPTIONS[1];
@@ -326,61 +333,92 @@ function App() {
   return (
     <main className="shell">
       <aside className="sidebar">
+        {/* ── Brand ── */}
         <div className="brand">
           <span className="brandMark">C</span>
           <div>
             <strong>Chamaliya</strong>
-            <span>Chat workspace</span>
+            <span>AI workspace</span>
           </div>
         </div>
 
-        <button className="newChatButton" type="button" onClick={createNewChat}>
-          <MessageSquarePlus size={18} />
-          New chat
-        </button>
+        {/* ── Page navigation ── */}
+        <nav className="sidebarNav">
+          <button
+            id="nav-chat"
+            className={`navTab ${activePage === "chat" ? "active" : ""}`}
+            type="button"
+            onClick={() => setActivePage("chat")}
+          >
+            <MessageSquare size={18} />
+            Chat
+          </button>
+          <button
+            id="nav-rag"
+            className={`navTab ${activePage === "rag" ? "active" : ""}`}
+            type="button"
+            onClick={() => setActivePage("rag")}
+          >
+            <BookOpen size={18} />
+            RAG
+          </button>
+        </nav>
 
-        <div className="chatList">
-          {chats.map((chat) => (
-            <div className={`chatListItem ${chat.id === activeChat.id ? "active" : ""}`} key={chat.id}>
-              {renamingChatId === chat.id ? (
-                <form className="renameForm" onSubmit={submitRename}>
-                  <input
-                    autoFocus
-                    value={renameDraft}
-                    onChange={(event) => setRenameDraft(event.target.value)}
-                    onBlur={submitRename}
-                  />
-                </form>
-              ) : (
-                <button className="chatTitleButton" type="button" onClick={() => setActiveChatId(chat.id)}>
-                  {chat.title}
-                </button>
-              )}
-              <button
-                className="iconButton"
-                type="button"
-                aria-label="Chat actions"
-                onClick={() => setOpenMenuId(openMenuId === chat.id ? null : chat.id)}
-              >
-                <MoreHorizontal size={18} />
-              </button>
-              {openMenuId === chat.id ? (
-                <div className="chatMenu">
-                  <button type="button" onClick={() => startRename(chat)}>
-                    <Pencil size={16} />
-                    Rename
+        {/* ── Chat history (only on Chat page) ── */}
+        {activePage === "chat" ? (
+          <div className="sidebarHistory">
+            <button className="newChatButton" type="button" onClick={createNewChat}>
+              <MessageSquarePlus size={18} />
+              New chat
+            </button>
+
+            <div className="chatList">
+              {chats.map((chat) => (
+                <div className={`chatListItem ${chat.id === activeChat.id ? "active" : ""}`} key={chat.id}>
+                  {renamingChatId === chat.id ? (
+                    <form className="renameForm" onSubmit={submitRename}>
+                      <input
+                        autoFocus
+                        value={renameDraft}
+                        onChange={(event) => setRenameDraft(event.target.value)}
+                        onBlur={submitRename}
+                      />
+                    </form>
+                  ) : (
+                    <button className="chatTitleButton" type="button" onClick={() => setActiveChatId(chat.id)}>
+                      {chat.title}
+                    </button>
+                  )}
+                  <button
+                    className="iconButton"
+                    type="button"
+                    aria-label="Chat actions"
+                    onClick={() => setOpenMenuId(openMenuId === chat.id ? null : chat.id)}
+                  >
+                    <MoreHorizontal size={18} />
                   </button>
-                  <button type="button" onClick={() => deleteChat(chat.id)}>
-                    <Trash2 size={16} />
-                    Delete
-                  </button>
+                  {openMenuId === chat.id ? (
+                    <div className="chatMenu">
+                      <button type="button" onClick={() => startRename(chat)}>
+                        <Pencil size={16} />
+                        Rename
+                      </button>
+                      <button type="button" onClick={() => deleteChat(chat.id)}>
+                        <Trash2 size={16} />
+                        Delete
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ) : null}
       </aside>
 
+      {activePage === "rag" ? (
+        <RagApp backendUrl={backendUrl} onBackendUrlChange={setBackendUrl} />
+      ) : (
       <section className="workspace">
         <header className="topbar">
           <form className="connectionForm" onSubmit={checkBackend}>
@@ -621,6 +659,7 @@ function App() {
           ) : null}
         </div>
       </section>
+      )}
     </main>
   );
 }

@@ -7,3 +7,5 @@ peft
 pyngrok
 unsloth[kaggle-new]
 unsloth_zoo
+chromadb
+sentence-transformers

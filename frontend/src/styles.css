@@ -546,3 +546,381 @@ textarea:disabled {
     border-top: 1px solid #dedfe3;
   }
 }
+
+/* ── Sidebar navigation ────────────────────────────────────────────────────── */
+
+.sidebar {
+  gap: 12px;
+}
+
+.sidebarNav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.navTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border: 1px solid #c9ccd3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #62666d;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.navTab:hover {
+  background: #f1f3f5;
+  color: #202124;
+}
+
+.navTab.active {
+  background: #eef4f3;
+  border-color: #7dd3b8;
+  color: #0f6b53;
+  font-weight: 600;
+}
+
+.sidebarHistory {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── RAG workspace ─────────────────────────────────────────────────────────── */
+
+.ragWorkspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ragWorkspace .topbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ragWorkspace .connectionForm {
+  grid-template-columns: auto minmax(140px, 1fr) 120px 120px 120px;
+}
+
+.ragStatusStrip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid #dedfe3;
+  background: #f7f8fa;
+  padding: 7px 16px;
+  font-size: 13px;
+  color: #62666d;
+}
+
+.ragStatusStrip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ragBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+  gap: 20px;
+}
+
+/* ── Query input ── */
+
+.ragQueryBox {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 48px;
+  align-items: start;
+  gap: 10px;
+  border: 1px solid #c9ccd3;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 12px 14px;
+  box-shadow: 0 2px 8px rgb(32 33 36 / 6%);
+  flex: 0 0 auto;
+}
+
+.ragQueryIcon {
+  margin-top: 10px;
+  color: #62666d;
+}
+
+.ragQueryInput {
+  border: 0;
+  background: transparent;
+  color: #202124;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  padding: 6px 0;
+  direction: rtl;
+}
+
+.ragQueryInput::placeholder {
+  color: #9aa0aa;
+  direction: rtl;
+}
+
+.ragQuerySend {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #0f766e;
+  color: #ffffff;
+  align-self: end;
+  transition: background 0.15s;
+}
+
+.ragQuerySend:hover:not(:disabled) {
+  background: #0a5c57;
+}
+
+.ragQuerySend:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Generating indicator ── */
+
+.ragGenerating {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #b7c7f0;
+  border-radius: 8px;
+  background: #eef3ff;
+  color: #31599b;
+  padding: 10px 14px;
+  font-size: 14px;
+  flex: 0 0 auto;
+}
+
+/* ── Results ── */
+
+.ragResults {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ragAnswerBlock {
+  border: 1px solid #7dd3b8;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ragResultHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #e5f5f0;
+  background: #f0faf6;
+  padding: 12px 16px;
+  color: #0f6b53;
+}
+
+.ragResultHeader h3 {
+  margin: 0;
+  font-size: 16px;
+  flex: 1;
+}
+
+.ragResultMeta {
+  font-size: 13px;
+  color: #4f8c79;
+}
+
+.ragAnswerText {
+  margin: 0;
+  padding: 16px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  direction: rtl;
+  text-align: right;
+  color: #202124;
+  font-size: 15px;
+}
+
+/* ── Retrieved docs section ── */
+
+.ragDocsSection {
+  border: 1px solid #dedfe3;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ragDocsSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: #f7f8fa;
+  color: #4f5661;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid #dedfe3;
+  cursor: pointer;
+}
+
+.ragDocsSectionHeader:hover {
+  background: #f1f3f5;
+}
+
+.ragDocList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* ── Individual document card ── */
+
+.ragDocCard {
+  border-bottom: 1px solid #f0f1f3;
+  padding: 10px 14px;
+}
+
+.ragDocCard:last-child {
+  border-bottom: 0;
+}
+
+.ragDocCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ragDocIndex {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.ragDocMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.ragDocRef {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #202124;
+}
+
+.ragDocArticle {
+  font-size: 12px;
+  color: #62666d;
+  background: #f1f3f5;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.ragDocTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: #31599b;
+  background: #eef3ff;
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.ragDocDist {
+  font-size: 11px;
+  color: #62666d;
+  margin-left: auto;
+}
+
+.ragDocToggle {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #9aa0aa;
+  padding: 4px;
+  flex: 0 0 auto;
+}
+
+.ragDocText,
+.ragDocPreview {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #4f5661;
+  direction: rtl;
+  text-align: right;
+}
+
+.ragDocPreview {
+  color: #9aa0aa;
+}
+
+/* ── Empty state ── */
+
+.ragEmptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 1;
+  min-height: 340px;
+  text-align: center;
+  color: #62666d;
+}
+
+.ragEmptyState h2 {
+  margin: 0;
+  font-size: 22px;
+  color: #202124;
+}
+
+.ragEmptyState p {
+  margin: 0;
+  max-width: 480px;
+  font-size: 14px;
+  line-height: 1.6;
+}

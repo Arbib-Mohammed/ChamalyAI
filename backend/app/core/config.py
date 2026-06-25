@@ -41,6 +41,19 @@ class Settings(BaseSettings):
     default_min_new_tokens: int = Field(default=1, ge=0)
     default_repetition_penalty: float = Field(default=1.18, ge=0.1)
 
+    # ── RAG settings ──────────────────────────────────────────────────────────
+    rag_embedding_model: str = "BounharAbdelaziz/Morocco-Darija-Sentence-Embedding-v0.1"
+    rag_collection_name: str = "chamaliya_legal"
+    rag_retrieval_top_k: int = Field(default=4, ge=1, le=20)
+    rag_base_model_id: str = "ChamalyAI/gemma4-E2B-chamaliya"
+    rag_adapter_id: str = "ChamalyAI/gemma4-E2B-chamaliya-raft-lora"
+    rag_max_seq_length: int = 2048
+    rag_max_new_tokens: int = Field(default=1024, ge=1)
+    rag_temperature: float = Field(default=1.0, ge=0.0, le=2.0)
+    rag_top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    rag_top_k_gen: int = Field(default=64, ge=0)
+    rag_data_path: str | None = None
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

@@ -69,3 +69,50 @@ export type CancelChatResponse = {
   cancelled: boolean;
   message: string;
 };
+
+// ── RAG types ────────────────────────────────────────────────────────────────
+
+export type RagStatusResponse = {
+  retriever_ready: boolean;
+  model_ready: boolean;
+  doc_count: number;
+  collection_name: string;
+  embedding_model: string;
+  rag_base_model: string;
+};
+
+export type RagLoadResponse = {
+  model_ready: boolean;
+  rag_base_model: string;
+  message: string;
+  load_seconds: number | null;
+};
+
+export type RagIndexResponse = {
+  indexed: number;
+  collection_name: string;
+  index_seconds: number;
+};
+
+export type RagQueryRequest = {
+  query: string;
+  top_k?: number;
+};
+
+export type RetrievedDoc = {
+  id: string;
+  text: string;
+  law_reference: string;
+  article_number: string;
+  thematic_tag: string;
+  distance: number | null;
+};
+
+export type RagQueryResponse = {
+  query: string;
+  retrieved_docs: RetrievedDoc[];
+  answer: string;
+  generation_seconds: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+};
