@@ -17,6 +17,30 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _expand_query_for_retrieval(query: str) -> str:
+    """Add legal synonyms for common consumer-return questions before embedding."""
+    consumer_terms = [
+        "رجع",
+        "نرجع",
+        "ترجع",
+        "الإرجاع",
+        "التراجع",
+        "سروال",
+        "سلعة",
+        "شريتو",
+        "لبستو",
+        "اللون",
+        "بدل",
+        "تبديل",
+    ]
+    if any(term in query for term in consumer_terms):
+        return (
+            f"{query}\n"
+            "حق التراجع حماية المستهلك إرجاع السلعة البيع عن بعد الضمان العيب الخفي تبديل السلعة"
+        )
+    return query
+
+
 class RagRetriever:
     """Encapsulates the ChromaDB collection and the embedding model."""
 
@@ -115,7 +139,11 @@ class RagRetriever:
 
         self._ensure_embedding_model()
 
-        q_emb = self._embedding_model.encode([query], normalize_embeddings=True).tolist()
+        retrieval_query = _expand_query_for_retrieval(query)
+        if retrieval_query != query:
+            logger.info("Expanded RAG retrieval query with consumer-return legal terms.")
+
+        q_emb = self._embedding_model.encode([retrieval_query], normalize_embeddings=True).tolist()
 
         results = self._collection.query(
             query_embeddings=q_emb,

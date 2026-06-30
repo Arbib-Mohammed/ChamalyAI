@@ -5,6 +5,7 @@ Follows the same pattern as model.py and chat.py.
 
 import json
 import logging
+import os
 
 from fastapi import APIRouter, HTTPException, status
 
@@ -20,6 +21,24 @@ from app.services.dependencies import RagModelRunnerDep, RagRetrieverDep, RagSer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/rag", tags=["rag"])
+
+
+def _commit_modal_cache_if_available() -> None:
+    """Persist Hugging Face cache writes when running inside Modal."""
+    if os.environ.get("APP_ENV") != "modal":
+        return
+
+    volume_name = os.environ.get("MODAL_CACHE_VOLUME_NAME")
+    if not volume_name:
+        return
+
+    try:
+        import modal
+
+        modal.Volume.from_name(volume_name).commit()
+        logger.info("Modal cache volume '%s' committed.", volume_name)
+    except Exception:
+        logger.warning("Could not explicitly commit Modal cache volume '%s'.", volume_name, exc_info=True)
 
 
 @router.get("/status", response_model=RagStatusResponse)
@@ -49,6 +68,8 @@ def rag_load_model(model_runner: RagModelRunnerDep) -> RagLoadResponse:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
         ) from exc
+
+    _commit_modal_cache_if_available()
 
     return RagLoadResponse(
         model_ready=model_runner.is_ready,

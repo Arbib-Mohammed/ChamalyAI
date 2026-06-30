@@ -45,9 +45,9 @@ class Settings(BaseSettings):
     rag_embedding_model: str = "BounharAbdelaziz/Morocco-Darija-Sentence-Embedding-v0.1"
     rag_collection_name: str = "chamaliya_legal"
     rag_retrieval_top_k: int = Field(default=4, ge=1, le=20)
-    rag_base_model_id: str = "ChamalyAI/gemma4-E2B-chamaliya"
-    rag_adapter_id: str = "ChamalyAI/gemma4-E2B-chamaliya-raft-lora"
-    rag_max_seq_length: int = 2048
+    rag_base_model_id: str = "ChamalyAI/gemma4-E4B-darija-north-filtered-v2-merged-v3"
+    rag_adapter_id: str = "ChamalyAI/gemma4-E4B-darija-north-filtered-v2-merged-v3-raft-adapter"
+    rag_max_seq_length: int = 4096
     rag_max_new_tokens: int = Field(default=1024, ge=1)
     rag_temperature: float = Field(default=1.0, ge=0.0, le=2.0)
     rag_top_p: float = Field(default=0.95, ge=0.0, le=1.0)

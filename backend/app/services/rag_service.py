@@ -31,6 +31,19 @@ class RagService:
 
         # 1. Retrieve
         articles = self.retriever.retrieve(request.query, top_k=top_k)
+        logger.info(
+            "RAG retrieved docs: %s",
+            [
+                {
+                    "id": art.get("id"),
+                    "article": art.get("article_number"),
+                    "law": art.get("law_reference"),
+                    "tag": art.get("thematic_tag"),
+                    "distance": round(art["distance"], 4) if isinstance(art.get("distance"), float) else None,
+                }
+                for art in articles
+            ],
+        )
 
         # 2. Generate
         started = time.perf_counter()

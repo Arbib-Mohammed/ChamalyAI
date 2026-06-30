@@ -2,8 +2,7 @@
 RAG model runner — separate from the chat ModelManager.
 
 Uses FastModel (newer Unsloth API used by the RAFT notebook) to load
-ChamalyAI/gemma4-E2B-chamaliya + the RAFT LoRA adapter
-ChamalyAI/gemma4-E2B-chamaliya-raft-lora.
+the configured RAG base model + the configured RAFT LoRA adapter.
 
 This is intentionally independent of UnslothModelRunner / ModelManager
 because the RAG base model differs from the chat base model.
@@ -28,6 +27,13 @@ RAG_SYSTEM_PROMPT = (
     "1) فكر خطوة بخطوة باش تعرف شنو من الوثائق فيه جواب السؤال وشنو لا -- حط هاد التفكير تحت '### التفكير:'.\n"
     "2) من بعد، عطي الجواب النهائي بالدارجة الشمالية تحت '### الجواب:'.\n"
     "إلا ماكايناش حتى وثيقة عندها علاقة بالسؤال، قول ليه بصراحة وما تختراعش جواب."
+)
+
+
+RAG_DOCUMENT_USE_PROMPT = (
+    "إلا كانت الوثائق كتجاوب غير على جزء من السؤال، عطي جواب جزئي واضح وبيّن الحدود ديال الوثائق بلا ما ترفض الجواب بسرعة.\n"
+    "استعمل النصوص القانونية اللي ف الوثائق كمصدر أساسي، وما تقولش ماعارفش إلا إلا كانت الوثائق كاملة بعيدة على الموضوع.\n"
+    "إلى كان السؤال على المستهلك، السلعة، البيع، الإرجاع، التراجع، الضمان، العيب، اللون، اللبس، ولا تبديل السلعة، قلب ف الوثائق على هاد المفاهيم قبل الحكم."
 )
 
 
@@ -143,7 +149,7 @@ class RagModelRunner:
         docs_block = _format_docs_block(articles)
 
         messages = [
-            {"role": "system", "content": [{"type": "text", "text": RAG_SYSTEM_PROMPT}]},
+            {"role": "system", "content": [{"type": "text", "text": RAG_SYSTEM_PROMPT + "\n" + RAG_DOCUMENT_USE_PROMPT}]},
             {
                 "role": "user",
                 "content": [

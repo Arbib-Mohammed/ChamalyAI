@@ -52,6 +52,7 @@ def _set_modal_defaults() -> None:
     os.environ.setdefault("HF_HUB_CACHE", f"{CACHE_REMOTE_PATH}/huggingface/hub")
     os.environ.setdefault("TRANSFORMERS_CACHE", f"{CACHE_REMOTE_PATH}/huggingface/transformers")
     os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", f"{CACHE_REMOTE_PATH}/sentence-transformers")
+    os.environ.setdefault("MODAL_CACHE_VOLUME_NAME", "chamalyai-hf-cache")
     os.environ.setdefault("PYTORCH_ALLOC_CONF", "expandable_segments:True")
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     os.environ.setdefault("CORS_ORIGINS", ",".join([
@@ -65,10 +66,10 @@ def _set_modal_defaults() -> None:
 
     os.environ.setdefault("RAG_DATASET_ID", "ChamalyAI/rag_data")
     os.environ.setdefault("RAG_DATASET_REPO_TYPE", "dataset")
-    os.environ.setdefault("RAG_BASE_MODEL_ID", "ChamalyAI/gemma4-E4B-darija-north-filtered-v2_merged")
-    os.environ.setdefault("RAG_ADAPTER_ID", "ChamalyAI/gemma4-E4B-darija-north-filtered-v2_merged-raft-adapter")
-    os.environ.setdefault("RAG_MAX_SEQ_LENGTH", "1024")
-    os.environ.setdefault("RAG_MAX_NEW_TOKENS", "512")
+    os.environ.setdefault("RAG_BASE_MODEL_ID", "ChamalyAI/gemma4-E4B-darija-north-filtered-v2-merged-v3")
+    os.environ.setdefault("RAG_ADAPTER_ID", "ChamalyAI/gemma4-E4B-darija-north-filtered-v2-merged-v3-raft-adapter")
+    os.environ.setdefault("RAG_MAX_SEQ_LENGTH", "4096")
+    os.environ.setdefault("RAG_MAX_NEW_TOKENS", "1024")
 
 
 def _prepare_rag_data() -> None:
