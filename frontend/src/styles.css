@@ -138,7 +138,7 @@ button {
 }
 
 .ragChatListItem {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 
 .ragTitleButton {

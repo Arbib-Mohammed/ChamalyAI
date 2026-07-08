@@ -219,6 +219,7 @@ function App() {
     const chat = createRagChat();
     setRagChats((current) => [chat, ...current]);
     setActiveRagChatId(chat.id);
+    setOpenMenuId(null);
   }
 
   function deleteChat(chatId: string) {
@@ -232,6 +233,23 @@ function App() {
 
       if (activeChatId === chatId) {
         setActiveChatId(remaining[0].id);
+      }
+      return remaining;
+    });
+    setOpenMenuId(null);
+  }
+
+  function deleteRagChat(chatId: string) {
+    setRagChats((current) => {
+      const remaining = current.filter((chat) => chat.id !== chatId);
+      if (remaining.length === 0) {
+        const replacement = createRagChat();
+        setActiveRagChatId(replacement.id);
+        return [replacement];
+      }
+
+      if (activeRagChatId === chatId) {
+        setActiveRagChatId(remaining[0].id);
       }
       return remaining;
     });
@@ -462,6 +480,24 @@ function App() {
                     <span>{chat.title}</span>
                     <small>{chat.messages.length} messages</small>
                   </button>
+
+                  <button
+                    className="iconButton"
+                    type="button"
+                    aria-label="RAG chat actions"
+                    onClick={() => setOpenMenuId(openMenuId === chat.id ? null : chat.id)}
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+
+                  {openMenuId === chat.id ? (
+                    <div className="chatMenu">
+                      <button type="button" onClick={() => deleteRagChat(chat.id)}>
+                        <Trash2 size={16} />
+                        Delete
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
